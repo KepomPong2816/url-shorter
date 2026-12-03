@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Shortify — URL Shortener & QR Code Generator</title>
+        <link rel="icon" href="/favicon.ico">
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700|instrument-serif:400,400i">
+        <script>
+            (() => {
+                try {
+                    const stored = localStorage.getItem('shortify-theme');
+                    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    if (stored === 'dark' || (!stored && prefersDark)) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                } catch {}
+            })();
+        </script>
+        {{viteReactRefresh}}
+        {{vite "resources/js/app.tsx" (print "resources/js/pages/" .Component ".tsx")}}
+        {{.Head}}
+    </head>
+    <body class="bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
+        {{.Body}}
+    </body>
+</html>

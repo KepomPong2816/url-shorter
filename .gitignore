@@ -1,0 +1,15 @@
+/app
+/app.exe
+/node_modules
+/.vite
+/public/build
+/public/hot
+/bootstrap/ssr
+.env
+/storage/framework/air
+/storage/framework/air-queue
+/storage/testing.sqlite
+/storage/testing.sqlite-journal
+/storage/testing.sqlite-wal
+/storage/testing.sqlite-shm
+/docs/Documentaion Laravel Go/

@@ -1,0 +1,26 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Verify your email address</h1>
+<p>Hi {{.Name}},</p>
+<p>
+    Thanks for signing up for {{config.App.Name}}! Please confirm your email address by clicking the button below to activate your account and access your dashboard.
+</p>
+
+{{template "mail::button" (dict
+    "Label" "Verify Email Address"
+    "URL" .URL
+    "Align" "center"
+)}}
+
+<p>This verification link will expire in {{.Minutes}} minutes.</p>
+<p>If you did not create an account, no further action is required.</p>
+{{end}}
+
+{{define "subcopy"}}
+{{template "mail::subcopy" (render "fallback-link" .)}}
+{{end}}
+
+{{define "fallback-link"}}
+If you're having trouble clicking the "Verify Email Address" button, copy and paste the URL below into your web browser: <a href="{{.URL}}">{{.URL}}</a>
+{{end}}
