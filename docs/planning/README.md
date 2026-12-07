@@ -1,6 +1,6 @@
 # Dokumentasi Planning — Aplikasi Web URL Shortener
 
-> **Status:** Menunggu Review Planning  
+> **Status:** Selesai Diimplementasikan  
 > **Target Tech Stack:** Go 1.27.4, Laravel for Go (`go.laravel.com v0.1.1`), MySQL 8.x (`go.laravel.com/db/mysql`), Inertia v3 (`@inertiajs/react`), React 19, TypeScript 5.9, Tailwind CSS v4, Vite Plus
 
 ---
@@ -12,7 +12,7 @@ Aplikasi **URL Shortener** adalah layanan pemendek tautan berbasis web yang memu
 Selain fungsi pemendekan dasar dan pengalihan (*redirect*) berlatensi rendah, aplikasi ini dirancang untuk mendukung:
 
 1. **Kustomisasi Alias (*Custom Slug*)** dengan normalisasi huruf kecil, validasi karakter aman, dan perlindungan *reserved slugs*.
-2. **Pengaturan Masa Berlaku Tautan (*Link Expiration*)** dengan halaman informasi khusus saat tautan kedaluwarsa (`410 Gone`).
+2. **Pengaturan Masa Berlaku Tautan (*Link Expiration*)** dengan respons otomatis `404 Not Found` saat tautan kedaluwarsa (`410 Gone` untuk tautan nonaktif atau batas klik tercapai).
 3. **Dasbor Analitik Komprehensif** untuk memantau performa klik berdasarkan **waktu** (*time-series* per jam/hari), **perangkat** (*desktop/mobile/tablet/bot*, *browser*, *OS*), dan **asal trafik** (*direct*, *search*, *social*, *email*, *referral*, parameter UTM, dan *top referrers*), lengkap dengan estimasi pengunjung unik berbasis hash IP yang ramah privasi.
 4. **QR Code Otomatis** untuk setiap tautan pendek dengan pratinjau langsung serta unduhan format **SVG** dan **PNG**.
 5. **Kontrol Akses Tautan**: *Toggle* aktif/nonaktif instan (`is_active`) dan **proteksi password** per tautan (`/unlock/{code}`).
