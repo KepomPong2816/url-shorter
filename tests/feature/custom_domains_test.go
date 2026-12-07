@@ -103,7 +103,7 @@ func TestCustomDomainCRUDDNSVerificationAndBrandedRedirect(t *testing.T) {
 		t.Fatalf("expected verified status, got %+v", verifiedDomain)
 	}
 
-	// Second domain verifies via CNAME through API v1
+	// Second domain: CNAME alone must NOT verify ownership (anti-hijack)
 	client.WithHeader("Authorization", "Bearer "+ownerToken).
 		PostJSON("/api/v1/domains", map[string]any{
 			"domain": "lnk.otherbrand.com",
@@ -119,8 +119,34 @@ func TestCustomDomainCRUDDNSVerificationAndBrandedRedirect(t *testing.T) {
 	client.WithHeader("Authorization", "Bearer "+ownerToken).
 		PostJSON(fmt.Sprintf("/api/v1/domains/%d/verify", cnameDomain.ID), map[string]any{}).
 		AssertOK().
-		AssertJSONPath("verified", true).
-		AssertJSONPath("data.status", models.DomainStatusVerified)
+		AssertJSONPath("verified", false).
+		AssertJSONPath("data.status", models.DomainStatusFailed)
+
+	// Another user is not squatted by owner's unverified domain and can verify with TXT
+	client.ActingAs(&other).From("/settings/domains").Post("/settings/domains", url.Values{
+		"domain": {"lnk.otherbrand.com"},
+	}).AssertRedirect("/settings/domains").AssertValid()
+
+	otherDomain, err := model.Query[models.CustomDomain]().
+		WhereEq("user_id", other.ID).
+		WhereEq("domain", "lnk.otherbrand.com").
+		First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver.txts["_shortify.lnk.otherbrand.com"] = []string{otherDomain.VerificationToken}
+	client.ActingAs(&other).
+		From("/settings/domains").
+		Post(fmt.Sprintf("/settings/domains/%d/verify", otherDomain.ID), nil).
+		AssertRedirect("/settings/domains")
+
+	verifiedOther, err := model.Find[models.CustomDomain](client.Context(), otherDomain.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if verifiedOther.Status != models.DomainStatusVerified {
+		t.Fatalf("expected other user's TXT verification to succeed and reclaim unverified domain, got %+v", verifiedOther)
+	}
 
 	// Create branded link on verified custom domain via API v1
 	client.WithHeader("Authorization", "Bearer "+ownerToken).

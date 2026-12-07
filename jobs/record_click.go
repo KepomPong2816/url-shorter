@@ -15,6 +15,7 @@ type RecordClick struct {
 	TargetID      *int64    `json:"target_id"`
 	TargetLabel   string    `json:"target_label"`
 	Counted       bool      `json:"counted,omitempty"`
+	LimitReached  bool      `json:"limit_reached,omitempty"`
 	ClickedAt     time.Time `json:"clicked_at"`
 	IP            string    `json:"ip"`
 	HeaderCountry string    `json:"header_country"`
@@ -56,7 +57,7 @@ func (j RecordClick) Handle(ctx context.Context) error {
 			"clicked_at":   j.ClickedAt.UTC().Format(time.RFC3339),
 		})
 
-		if link.MaxClicks != nil && *link.MaxClicks > 0 && link.ClickCount == *link.MaxClicks {
+		if j.LimitReached && link.MaxClicks != nil && *link.MaxClicks > 0 {
 			DispatchWebhooksForUser(ctx, *link.UserID, models.WebhookEventLinkLimitReached, map[string]any{
 				"link_id":     link.ID,
 				"slug":        link.Slug,

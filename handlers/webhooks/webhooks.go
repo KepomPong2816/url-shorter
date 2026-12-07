@@ -69,7 +69,7 @@ func (f *StoreWebhook) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(100)).Label("name"),
 		rule.Field(&f.URL, rule.Bail, rule.Required, rule.Max(2048), rule.URL, rules.SafeURL{}).Label("endpoint URL"),
-		rule.Field(&f.Secret, rule.Max(128)).Label("signing secret"),
+		rule.Field(&f.Secret, rule.Min(16), rule.Max(128)).Label("signing secret"),
 	)
 }
 

@@ -49,10 +49,10 @@ type WebhookDelivery struct {
 }
 
 func (w Webhook) SecretPreview() string {
-	if len(w.Secret) <= 10 {
+	if len(w.Secret) <= 12 {
 		return "••••••••"
 	}
-	return w.Secret[:10] + "••••••••"
+	return w.Secret[:6] + "••••••••"
 }
 
 func (w Webhook) SubscribedEvents() []string {

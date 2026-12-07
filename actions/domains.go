@@ -179,46 +179,62 @@ func CreateCustomDomain(ctx context.Context, userID int64, rawDomain string) (mo
 func VerifyCustomDomain(ctx context.Context, domain *models.CustomDomain) (bool, error) {
 	now := date.Now(ctx)
 	resolver := currentDNSResolver()
-	target := CNAMEVerificationTarget(ctx)
 	txtHost := "_shortify." + domain.Domain
 
-	verified := false
-
+	txtMatched := false
 	if txtRecords, txtErr := resolver.LookupTXT(ctx, txtHost); txtErr == nil {
 		for _, rec := range txtRecords {
 			if strings.TrimSpace(rec) == domain.VerificationToken {
-				verified = true
+				txtMatched = true
 				break
 			}
 		}
 	}
 
-	if !verified && target != "" {
-		if cname, cnameErr := resolver.LookupCNAME(ctx, domain.Domain); cnameErr == nil {
-			if NormalizeDomainHost(cname) == target {
-				verified = true
+	verified := false
+	err := db.Transaction(ctx, func(txCtx context.Context) error {
+		values := db.Values{
+			"last_checked_at": now,
+		}
+
+		if txtMatched {
+			conflict, checkErr := db.Table("custom_domains").
+				WhereEq("domain", domain.Domain).
+				WhereEq("status", models.DomainStatusVerified).
+				WhereNe("id", domain.ID).
+				Exists(txCtx)
+			if checkErr != nil {
+				return checkErr
 			}
-		}
-	}
 
-	values := db.Values{
-		"last_checked_at": now,
-	}
+			if conflict {
+				msg := "This custom domain is already verified by another account."
+				values["status"] = models.DomainStatusFailed
+				values["last_error"] = TruncateRunes(msg, 255)
+				return model.Update(txCtx, domain, values)
+			}
 
-	if verified {
-		values["status"] = models.DomainStatusVerified
-		values["verified_at"] = now
-		values["last_error"] = nil
-	} else {
-		msg := fmt.Sprintf("Expected TXT record on %s (%s) or CNAME to %s.", txtHost, domain.VerificationToken, target)
-		if len(msg) > 255 {
-			msg = msg[:255]
+			if _, delErr := db.Table("custom_domains").
+				WhereEq("domain", domain.Domain).
+				WhereNe("id", domain.ID).
+				WhereNe("status", models.DomainStatusVerified).
+				Delete(txCtx); delErr != nil {
+				return delErr
+			}
+
+			verified = true
+			values["status"] = models.DomainStatusVerified
+			values["verified_at"] = now
+			values["last_error"] = nil
+			return model.Update(txCtx, domain, values)
 		}
+
+		msg := fmt.Sprintf("Expected TXT verification record on %s (%s).", txtHost, domain.VerificationToken)
 		values["status"] = models.DomainStatusFailed
-		values["last_error"] = msg
-	}
-
-	if err := model.Update(ctx, domain, values); err != nil {
+		values["last_error"] = TruncateRunes(msg, 255)
+		return model.Update(txCtx, domain, values)
+	})
+	if err != nil {
 		return false, err
 	}
 
@@ -248,7 +264,8 @@ func VerifyUserCustomDomainID(ctx context.Context, userID int64, domainID *int64
 	return &domain.ID, nil
 }
 
-func InvalidateLinksForCustomDomain(ctx context.Context, domainID int64) {
+// SlugsForCustomDomain returns all link slugs currently bound to domainID.
+func SlugsForCustomDomain(ctx context.Context, domainID int64) []string {
 	type slugRow struct {
 		Slug string `db:"slug"`
 	}
@@ -258,12 +275,18 @@ func InvalidateLinksForCustomDomain(ctx context.Context, domainID int64) {
 		Select("slug").
 		Get[slugRow](ctx)
 	if err != nil || len(rows) == 0 {
-		return
+		return nil
 	}
 
 	slugs := make([]string, len(rows))
 	for i, row := range rows {
 		slugs[i] = row.Slug
 	}
-	InvalidateLinkCache(ctx, slugs...)
+	return slugs
+}
+
+func InvalidateLinksForCustomDomain(ctx context.Context, domainID int64) {
+	if slugs := SlugsForCustomDomain(ctx, domainID); len(slugs) > 0 {
+		InvalidateLinkCache(ctx, slugs...)
+	}
 }

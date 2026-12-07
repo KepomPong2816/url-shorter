@@ -64,19 +64,34 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("domain", valErr.Error())
 	}
 
-	exists, err := db.Table("custom_domains").WhereEq("domain", normalized).Exists(r)
+	user := models.CurrentUser(r)
+
+	ownedExists, err := db.Table("custom_domains").
+		WhereEq("user_id", user.ID).
+		WhereEq("domain", normalized).
+		Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if exists {
-		return web.Invalid("domain", "This custom domain has already been registered.")
+	if ownedExists {
+		return web.Invalid("domain", "You have already registered this custom domain.")
 	}
 
-	user := models.CurrentUser(r)
+	verifiedExists, err := db.Table("custom_domains").
+		WhereEq("domain", normalized).
+		WhereEq("status", models.DomainStatusVerified).
+		Exists(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if verifiedExists {
+		return web.Invalid("domain", "This custom domain has already been verified by another account.")
+	}
+
 	domain, err := actions.CreateCustomDomain(r, user.ID, normalized)
 	if err != nil {
 		if db.IsUniqueViolation(err) {
-			return web.Invalid("domain", "This custom domain has already been registered.")
+			return web.Invalid("domain", "You have already registered this custom domain.")
 		}
 		return web.Fail(err)
 	}
@@ -101,10 +116,14 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	actions.InvalidateLinksForCustomDomain(r, domain.ID)
+	affectedSlugs := actions.SlugsForCustomDomain(r, domain.ID)
 
 	if err := model.Delete(r, &domain); err != nil {
 		return web.Fail(err)
+	}
+
+	if len(affectedSlugs) > 0 {
+		actions.InvalidateLinkCache(r, affectedSlugs...)
 	}
 
 	if r.WantsJSON() || strings.HasPrefix(r.URL.Path, "/api/") {

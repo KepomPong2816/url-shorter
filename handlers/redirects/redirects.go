@@ -2,6 +2,7 @@ package redirects
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"go.laravel.com/date"
@@ -47,8 +48,10 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	counted := link.MaxClicks != nil && *link.MaxClicks > 0
+	limitReachedNow := false
 	if counted {
-		reserved, err := actions.ReserveLinkClickSlot(r, link)
+		var reserved bool
+		reserved, limitReachedNow, err = actions.ReserveLinkClickSlot(r, link)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -64,11 +67,12 @@ func Show(r *web.Request) *web.Response {
 	dest := actions.ResolveRedirectDestination(link, ua, r.IP()+"|"+ua)
 	headerCountry, headerCity := actions.ExtractGeoHeaders(r)
 	utmSource, utmMedium, utmCampaign := actions.ExtractUTMParams(r, dest.URL)
-	_, _ = queue.Dispatch(r, jobs.RecordClick{
+	if _, dispErr := queue.Dispatch(r, jobs.RecordClick{
 		LinkID:        link.ID,
 		TargetID:      dest.TargetID,
 		TargetLabel:   dest.TargetLabel,
 		Counted:       counted,
+		LimitReached:  limitReachedNow,
 		ClickedAt:     date.Now(r),
 		IP:            r.IP(),
 		HeaderCountry: headerCountry,
@@ -78,7 +82,9 @@ func Show(r *web.Request) *web.Response {
 		UTMSource:     utmSource,
 		UTMMedium:     utmMedium,
 		UTMCampaign:   utmCampaign,
-	})
+	}); dispErr != nil {
+		slog.WarnContext(r, "failed to dispatch click recording job", "link_id", link.ID, "error", dispErr)
+	}
 
 	return web.Redirect(dest.URL).WithHeader("Cache-Control", "no-store, private")
 }

@@ -55,6 +55,8 @@ func FetchURLTitle(ctx context.Context, rawURL string) (string, error) {
 	}
 
 	res, err := httpclient.Timeout(4*time.Second).
+		Transport(rules.NewSafeHTTPTransport(ctx)).
+		CheckRedirect(rules.SafeRedirectPolicy(ctx, 3)).
 		Header("User-Agent", "ShortifyBot/1.0 (+metadata-fetcher)").
 		Accept("text/html,application/xhtml+xml;q=0.9,*/*;q=0.1").
 		Stream(ctx, http.MethodGet, rawURL)

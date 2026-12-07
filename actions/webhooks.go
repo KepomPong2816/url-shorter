@@ -7,7 +7,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -97,12 +100,14 @@ func DeliverWebhook(ctx context.Context, webhookID int64, eventType string, data
 	started := time.Now()
 	res, reqErr := httpclient.Timeout(5*time.Second).
 		Retry(2, 100*time.Millisecond).
+		Transport(rules.NewSafeHTTPTransport(ctx)).
+		CheckRedirect(rules.SafeRedirectPolicy(ctx, 0)).
 		Header("User-Agent", "Shortify-Webhooks/1.0").
 		Header("X-Shortify-Event", eventType).
 		Header("X-Shortify-Timestamp", ts).
 		Header("X-Shortify-Signature", sig).
 		Body(payloadBytes, "application/json").
-		Post(ctx, webhook.URL)
+		Stream(ctx, http.MethodPost, webhook.URL)
 	durationMs := int(time.Since(started).Milliseconds())
 
 	var statusCode *int
@@ -111,31 +116,37 @@ func DeliverWebhook(ctx context.Context, webhookID int64, eventType string, data
 	succeeded := false
 
 	if res != nil {
-		code := res.Status
+		defer res.Body.Close()
+
+		code := res.StatusCode
 		statusCode = &code
-		if text := strings.TrimSpace(res.Text()); text != "" {
-			if len(text) > 500 {
-				text = text[:500]
+
+		if bodyBytes, readErr := io.ReadAll(io.LimitReader(res.Body, 16*1024)); readErr == nil {
+			if text := strings.TrimSpace(string(bodyBytes)); text != "" {
+				truncated := TruncateRunes(text, 300)
+				excerpt = &truncated
 			}
-			excerpt = &text
 		}
-		if reqErr == nil && res.Successful() {
+
+		if reqErr == nil && res.StatusCode >= 200 && res.StatusCode < 300 {
 			succeeded = true
 		}
 	}
 
+	var deliveryErr error
 	if !succeeded {
 		msg := ""
 		if reqErr != nil {
+			deliveryErr = reqErr
 			msg = reqErr.Error()
 		} else if statusCode != nil {
+			deliveryErr = fmt.Errorf("webhook returned HTTP %d", *statusCode)
 			msg = fmt.Sprintf("HTTP %d", *statusCode)
 		} else {
+			deliveryErr = errors.New("webhook delivery failed")
 			msg = "Webhook delivery failed."
 		}
-		if len(msg) > 255 {
-			msg = msg[:255]
-		}
+		msg = TruncateRunes(msg, 255)
 		errMsg = &msg
 	}
 
@@ -160,5 +171,5 @@ func DeliverWebhook(ctx context.Context, webhookID int64, eventType string, data
 		"last_error":        errMsg,
 	})
 
-	return delivery, reqErr
+	return delivery, deliveryErr
 }

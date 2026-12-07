@@ -40,6 +40,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		Name("guest.links.store")
 	route.Get("/qr/{code}", linkqrcodes.PublicShow).
 		Where("code", routing.Matches(`[a-zA-Z0-9-]+`)).
+		Middleware(middleware.ThrottlePerMinute(60).WithBucket("public-qr")).
 		Name("guest.links.qr")
 
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {

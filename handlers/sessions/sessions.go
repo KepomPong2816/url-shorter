@@ -39,7 +39,9 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	limit := rate.PerMinute(5)
+	ipLimit := rate.PerMinute(20)
 	key := "login:" + strings.ToLower(form.Email) + "|" + r.IP()
+	ipKey := "login-ip:" + r.IP()
 
 	if _, err := rate.Check(r, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
@@ -51,9 +53,22 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if _, err := rate.Check(r, ipKey, ipLimit); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On(
+				"email",
+				"Too many login attempts from your IP. Please try again in :seconds seconds.",
+			))
+		}
+		return web.Fail(err)
+	}
+
 	if err := auth.Attempt(r, form.Email, form.Password, form.Remember); err != nil {
 		if _, failed := errors.AsType[*web.InputError](err); failed {
 			if hitErr := rate.Hit(r, key, limit); hitErr != nil {
+				return web.Fail(hitErr)
+			}
+			if hitErr := rate.Hit(r, ipKey, ipLimit); hitErr != nil {
 				return web.Fail(hitErr)
 			}
 		}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -34,10 +35,12 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	_ = model.Load(r, &link, "custom_domain")
+	if loadErr := model.Load(r, &link, "custom_domain"); loadErr != nil {
+		slog.WarnContext(r, "failed to load custom domain for QR code", "link_id", link.ID, "error", loadErr)
+	}
 	shortURL := actions.BuildLinkView(r, link, true).ShortURL
 
-	return renderQRResponse(r, link.Slug, shortURL)
+	return renderQRResponse(r, link.Slug, shortURL, false)
 }
 
 func PublicShow(r *web.Request) *web.Response {
@@ -68,10 +71,10 @@ func PublicShow(r *web.Request) *web.Response {
 		shortURL = "https://" + link.CustomDomain + "/" + link.Slug
 	}
 
-	return renderQRResponse(r, link.Slug, shortURL)
+	return renderQRResponse(r, link.Slug, shortURL, true)
 }
 
-func renderQRResponse(r *web.Request, slug, shortURL string) *web.Response {
+func renderQRResponse(r *web.Request, slug, shortURL string, isPublic bool) *web.Response {
 	query, err := r.Query[QRQuery]()
 	if err != nil {
 		return web.Fail(err)
@@ -84,6 +87,10 @@ func renderQRResponse(r *web.Request, slug, shortURL string) *web.Response {
 
 	size := actions.NormalizeQRSize(query.Size)
 	download := query.Download == "1" || strings.EqualFold(query.Download, "true")
+	cacheControl := "private, max-age=3600"
+	if isPublic {
+		cacheControl = "public, max-age=3600"
+	}
 
 	if format == "png" {
 		pngBytes, err := actions.GenerateQRPNG(shortURL, size)
@@ -94,7 +101,7 @@ func renderQRResponse(r *web.Request, slug, shortURL string) *web.Response {
 		if download {
 			return web.Attachment(fmt.Sprintf("qr-%s-%d.png", slug, size), bytes.NewReader(pngBytes)).
 				WithHeader("Content-Type", "image/png").
-				WithHeader("Cache-Control", "public, max-age=3600")
+				WithHeader("Cache-Control", cacheControl)
 		}
 
 		return web.Stream(func(w io.Writer) error {
@@ -103,7 +110,7 @@ func renderQRResponse(r *web.Request, slug, shortURL string) *web.Response {
 		}).
 			WithHeader("Content-Type", "image/png").
 			WithHeader("Content-Length", strconv.Itoa(len(pngBytes))).
-			WithHeader("Cache-Control", "public, max-age=3600")
+			WithHeader("Cache-Control", cacheControl)
 	}
 
 	svg, err := actions.GenerateQRSVG(shortURL, size)
@@ -114,10 +121,10 @@ func renderQRResponse(r *web.Request, slug, shortURL string) *web.Response {
 	if download {
 		return web.Attachment(fmt.Sprintf("qr-%s-%d.svg", slug, size), strings.NewReader(svg)).
 			WithHeader("Content-Type", "image/svg+xml; charset=utf-8").
-			WithHeader("Cache-Control", "public, max-age=3600")
+			WithHeader("Cache-Control", cacheControl)
 	}
 
 	return web.Text(svg).
 		WithHeader("Content-Type", "image/svg+xml; charset=utf-8").
-		WithHeader("Cache-Control", "public, max-age=3600")
+		WithHeader("Cache-Control", cacheControl)
 }

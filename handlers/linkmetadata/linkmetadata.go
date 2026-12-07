@@ -1,6 +1,7 @@
 package linkmetadata
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -26,8 +27,9 @@ func Store(r *web.Request) *web.Response {
 	title, err := actions.PopulateLinkMetadata(r, link.ID, true)
 	if r.WantsJSON() || strings.HasPrefix(r.URL.Path, "/api/") {
 		if err != nil {
+			slog.WarnContext(r, "link metadata fetch failed", "link_id", link.ID, "error", err)
 			return web.JSON(map[string]any{
-				"message": err.Error(),
+				"message": "Could not fetch metadata from the destination URL.",
 				"fetched": false,
 			}).WithStatus(http.StatusUnprocessableEntity)
 		}

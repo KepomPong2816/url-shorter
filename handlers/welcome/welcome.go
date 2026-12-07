@@ -43,7 +43,7 @@ func Show(r *web.Request) *web.Response {
 	isOwner := false
 
 	if user := models.CurrentUser(r); user != nil {
-		isOwner = true
+		isOwner = user.EmailVerifiedAt != nil
 		recent, err = model.Query[models.Link]().
 			WhereEq("user_id", user.ID).
 			With("custom_domain").
@@ -87,7 +87,7 @@ func Store(r *web.Request) *web.Response {
 	isOwner := false
 
 	if user != nil {
-		isOwner = true
+		isOwner = user.EmailVerifiedAt != nil
 		userID = &user.ID
 		if form.ExpiresInDays != nil {
 			t := now.Add(time.Duration(*form.ExpiresInDays) * 24 * time.Hour)
@@ -123,13 +123,15 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	jobs.DispatchMetadataFetchIfNeeded(r, link)
-	if fresh, findErr := model.Find[models.Link](r, link.ID); findErr == nil {
-		link = fresh
+	if isOwner {
+		jobs.DispatchMetadataFetchIfNeeded(r, link)
+		if fresh, findErr := model.Find[models.Link](r, link.ID); findErr == nil {
+			link = fresh
+		}
 	}
 
 	view := actions.BuildLinkView(r, link, isOwner)
-	if user != nil {
+	if isOwner {
 		jobs.DispatchWebhooksForUser(r, user.ID, models.WebhookEventLinkCreated, map[string]any{
 			"link_id":      view.ID,
 			"slug":         view.Slug,

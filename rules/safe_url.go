@@ -4,12 +4,17 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/validation"
 
 	"app/services"
@@ -22,10 +27,18 @@ var defaultBlockedDomains = []string{
 }
 
 var (
-	cgnatPrefix    = netip.MustParsePrefix("100.64.0.0/10")
-	thisNetPrefix  = netip.MustParsePrefix("0.0.0.0/8")
-	reservedPrefix = netip.MustParsePrefix("240.0.0.0/4")
-	broadcastAddr  = netip.MustParseAddr("255.255.255.255")
+	cgnatPrefix      = netip.MustParsePrefix("100.64.0.0/10")
+	thisNetPrefix    = netip.MustParsePrefix("0.0.0.0/8")
+	reservedPrefix   = netip.MustParsePrefix("240.0.0.0/4")
+	testNet1Prefix   = netip.MustParsePrefix("192.0.2.0/24")
+	testNet2Prefix   = netip.MustParsePrefix("198.51.100.0/24")
+	testNet3Prefix   = netip.MustParsePrefix("203.0.113.0/24")
+	benchmarkPrefix  = netip.MustParsePrefix("198.18.0.0/15")
+	nat64WellKnown   = netip.MustParsePrefix("64:ff9b::/96")
+	nat64Local       = netip.MustParsePrefix("64:ff9b:1::/48")
+	ipv6DocPrefix    = netip.MustParsePrefix("2001:db8::/32")
+	ipv6DiscardPrefx = netip.MustParsePrefix("100::/64")
+	broadcastAddr    = netip.MustParseAddr("255.255.255.255")
 )
 
 type SafeURL struct{}
@@ -74,16 +87,21 @@ func CheckURLSafety(ctx context.Context, raw string) error {
 		return errors.New("The destination URL cannot contain embedded credentials.")
 	}
 
+	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+
 	if cfg := safeConfig(ctx); cfg != nil {
-		appURL, err := url.Parse(cfg.App.URL)
-		if err == nil && appURL.Hostname() != "" && strings.EqualFold(parsed.Hostname(), appURL.Hostname()) {
-			if parsed.Port() == appURL.Port() {
+		if appURL, err := url.Parse(cfg.App.URL); err == nil && appURL.Hostname() != "" {
+			appHost := strings.ToLower(strings.TrimSuffix(appURL.Hostname(), "."))
+			if host == appHost && effectivePort(parsed) == effectivePort(appURL) {
 				return errors.New("The destination URL cannot point to the shortener's own domain.")
 			}
 		}
 	}
 
-	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	if safeHasVerifiedCustomDomain(ctx, host) {
+		return errors.New("The destination URL cannot point to a registered custom shortener domain.")
+	}
+
 	svc := safeServices(ctx)
 
 	if isBlockedDomain(host, defaultBlockedDomains) || (svc != nil && isBlockedDomain(host, svc.BlockedDomains)) {
@@ -97,7 +115,7 @@ func CheckURLSafety(ctx context.Context, raw string) error {
 		}
 
 		if addr, ok := parseIPLiteral(host); ok {
-			if isDisallowedAddr(addr) {
+			if IsDisallowedAddr(addr) {
 				return errors.New("Private, local, or reserved IP addresses are not allowed.")
 			}
 		} else if !strings.Contains(host, ".") {
@@ -106,6 +124,56 @@ func CheckURLSafety(ctx context.Context, raw string) error {
 	}
 
 	return nil
+}
+
+// NewSafeHTTPTransport blocks connections to private, local, or reserved IP addresses at dial time.
+func NewSafeHTTPTransport(ctx context.Context) *http.Transport {
+	svc := safeServices(ctx)
+	blockPrivateIPs := svc == nil || svc.BlockPrivateIPs
+
+	var base *http.Transport
+	if t, ok := http.DefaultTransport.(*http.Transport); ok {
+		base = t.Clone()
+	} else {
+		base = &http.Transport{}
+	}
+
+	dialer := &net.Dialer{
+		Timeout:   4 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control: func(_, address string, _ syscall.RawConn) error {
+			if !blockPrivateIPs {
+				return nil
+			}
+			ap, err := netip.ParseAddrPort(address)
+			if err != nil {
+				return errors.New("invalid peer address")
+			}
+			if IsDisallowedAddr(ap.Addr()) {
+				return errors.New("connection to private, local, or reserved IP addresses is not allowed")
+			}
+			return nil
+		},
+	}
+
+	base.DialContext = dialer.DialContext
+	return base
+}
+
+// SafeRedirectPolicy validates redirect targets against SSRF rules before following hops.
+func SafeRedirectPolicy(ctx context.Context, maxRedirects int) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if maxRedirects <= 0 {
+			return errors.New("redirects are not allowed")
+		}
+		if len(via) >= maxRedirects {
+			return errors.New("stopped after too many redirects")
+		}
+		if err := CheckURLSafety(ctx, req.URL.String()); err != nil {
+			return err
+		}
+		return nil
+	}
 }
 
 func isBlockedDomain(host string, blocked []string) bool {
@@ -193,7 +261,7 @@ func parseLegacyIPv4Literal(host string) (netip.Addr, bool) {
 	return netip.AddrFrom4(raw), true
 }
 
-func isDisallowedAddr(addr netip.Addr) bool {
+func IsDisallowedAddr(addr netip.Addr) bool {
 	addr = addr.Unmap()
 	if addr.IsLoopback() ||
 		addr.IsPrivate() ||
@@ -208,12 +276,59 @@ func isDisallowedAddr(addr netip.Addr) bool {
 		if cgnatPrefix.Contains(addr) ||
 			thisNetPrefix.Contains(addr) ||
 			reservedPrefix.Contains(addr) ||
+			testNet1Prefix.Contains(addr) ||
+			testNet2Prefix.Contains(addr) ||
+			testNet3Prefix.Contains(addr) ||
+			benchmarkPrefix.Contains(addr) ||
 			addr == broadcastAddr {
 			return true
 		}
+		return false
+	}
+
+	if nat64WellKnown.Contains(addr) ||
+		nat64Local.Contains(addr) ||
+		ipv6DocPrefix.Contains(addr) ||
+		ipv6DiscardPrefx.Contains(addr) {
+		return true
 	}
 
 	return false
+}
+
+func effectivePort(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http":
+		return "80"
+	case "https":
+		return "443"
+	default:
+		return ""
+	}
+}
+
+func safeHasVerifiedCustomDomain(ctx context.Context, host string) (matched bool) {
+	if ctx == nil || host == "" {
+		return false
+	}
+	defer func() {
+		if recover() != nil {
+			matched = false
+		}
+	}()
+
+	exists, err := db.Table("custom_domains").
+		WhereEq("domain", host).
+		WhereEq("status", "verified").
+		WhereEq("is_active", true).
+		Exists(ctx)
+	if err != nil {
+		return false
+	}
+	return exists
 }
 
 func safeServices(ctx context.Context) (svc *services.Services) {

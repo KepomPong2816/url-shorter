@@ -37,7 +37,9 @@ func API(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/links/{link}/stats", apilinkstats.Show).Where("link", routing.Number)
 		route.Get("/links/{link}/qr", linkqrcodes.Show).Where("link", routing.Number)
-		route.Post("/links/{link}/metadata", linkmetadata.Store).Where("link", routing.Number)
+		route.Post("/links/{link}/metadata", linkmetadata.Store).
+			Where("link", routing.Number).
+			Middleware(middleware.ThrottlePerMinute(15).WithBucket("api-outbound"))
 
 		route.Get("/links/{link}/targets", linktargets.Index).Where("link", routing.Number)
 		route.Post("/links/{link}/targets", linktargets.Store).Where("link", routing.Number)
@@ -50,14 +52,18 @@ func API(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/domains", domains.Index)
 		route.Post("/domains", domains.Store)
-		route.Post("/domains/{domain}/verify", domainverifications.Store).Where("domain", routing.Number)
+		route.Post("/domains/{domain}/verify", domainverifications.Store).
+			Where("domain", routing.Number).
+			Middleware(middleware.ThrottlePerMinute(15).WithBucket("api-outbound"))
 		route.Delete("/domains/{domain}", domains.Destroy).Where("domain", routing.Number)
 
 		route.Get("/webhooks", webhooks.Index)
 		route.Post("/webhooks", webhooks.Store)
 		route.Patch("/webhooks/{webhook}", webhooks.Update).Where("webhook", routing.Number)
 		route.Delete("/webhooks/{webhook}", webhooks.Destroy).Where("webhook", routing.Number)
-		route.Post("/webhooks/{webhook}/test", webhooktests.Store).Where("webhook", routing.Number)
+		route.Post("/webhooks/{webhook}/test", webhooktests.Store).
+			Where("webhook", routing.Number).
+			Middleware(middleware.ThrottlePerMinute(15).WithBucket("api-outbound"))
 	})
 }
 

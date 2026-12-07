@@ -342,8 +342,10 @@ func ResolveLinkForHost(ctx context.Context, rawHost, slug string) (CachedLink, 
 
 	reqHost := NormalizeDomainHost(rawHost)
 	appHost := ""
+	isTestingEnv := false
 	if cfg := config.From(ctx); cfg != nil {
 		appHost = NormalizeDomainHost(cfg.App.URL)
+		isTestingEnv = cfg.App.Env == "testing"
 	}
 
 	isDefaultHost := reqHost == "" ||
@@ -351,7 +353,7 @@ func ResolveLinkForHost(ctx context.Context, rawHost, slug string) (CachedLink, 
 		reqHost == "localhost" ||
 		reqHost == "127.0.0.1" ||
 		reqHost == "::1" ||
-		reqHost == "example.com"
+		(reqHost == "example.com" && isTestingEnv)
 
 	if isDefaultHost {
 		return cached, nil
@@ -408,29 +410,54 @@ func IsLinkClickLimitReached(ctx context.Context, link CachedLink) (bool, error)
 	return fresh.ClickCount >= *link.MaxClicks, nil
 }
 
-func ReserveLinkClickSlot(ctx context.Context, link CachedLink) (bool, error) {
+func ReserveLinkClickSlot(ctx context.Context, link CachedLink) (reserved bool, limitReachedNow bool, err error) {
 	if link.MaxClicks == nil || *link.MaxClicks <= 0 {
-		return true, nil
+		return true, false, nil
 	}
 
 	now := date.Now(ctx)
-	res, err := db.Exec(
-		ctx,
-		"update links set click_count = click_count + 1, last_clicked_at = ?, updated_at = ? where id = ? and (max_clicks is null or click_count < max_clicks)",
-		now,
-		now,
-		link.ID,
-	)
+	err = db.Transaction(ctx, func(txCtx context.Context) error {
+		res, execErr := db.Exec(
+			txCtx,
+			"update links set click_count = click_count + 1, last_clicked_at = ?, updated_at = ? where id = ? and (max_clicks is null or click_count < max_clicks)",
+			now,
+			now,
+			link.ID,
+		)
+		if execErr != nil {
+			return execErr
+		}
+
+		affected, affErr := res.RowsAffected()
+		if affErr != nil {
+			return affErr
+		}
+		if affected == 0 {
+			return nil
+		}
+
+		reserved = true
+
+		type clickState struct {
+			ClickCount int64  `db:"click_count"`
+			MaxClicks  *int64 `db:"max_clicks"`
+		}
+		state, selErr := db.SelectOne[clickState](
+			txCtx,
+			"select click_count, max_clicks from links where id = ?",
+			link.ID,
+		)
+		if selErr == nil && state.MaxClicks != nil && *state.MaxClicks > 0 && state.ClickCount == *state.MaxClicks {
+			limitReachedNow = true
+		}
+
+		return nil
+	})
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return false, err
-	}
-
-	return affected > 0, nil
+	return reserved, limitReachedNow, nil
 }
 
 func linkCacheKey(slug string) string {
