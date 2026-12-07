@@ -28,7 +28,8 @@ export function ClickTimelineChart({
 
             <div className="flex h-44 items-end gap-2 overflow-x-auto pt-4">
                 {points.map((point) => {
-                    const totalHeight = point.clicks > 0 ? Math.max(8, Math.round((point.clicks / maxClicks) * 100)) : 4;
+                    const totalHeight =
+                        point.clicks > 0 ? Math.max(8, Math.round((point.clicks / maxClicks) * 100)) : 4;
                     const uniqueHeight =
                         point.unique_visitors > 0
                             ? Math.max(6, Math.round((point.unique_visitors / maxClicks) * 100))
@@ -97,7 +98,7 @@ export function BreakdownBars({
                 return (
                     <div key={item.label} className="space-y-1">
                         <div className="flex items-center justify-between gap-2 text-xs">
-                            <span className="truncate font-medium capitalize text-slate-700 dark:text-slate-200">
+                            <span className="truncate font-medium text-slate-700 dark:text-slate-200">
                                 {item.label}
                             </span>
                             <span className="shrink-0 font-semibold text-slate-600 dark:text-slate-400">

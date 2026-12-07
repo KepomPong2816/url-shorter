@@ -1,7 +1,8 @@
-import { Form, Link, router } from '@inertiajs/react';
+import { Form, Head, Link, router, useForm } from '@inertiajs/react';
 import { FolderKanban, Pencil, Plus, Tag, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import AppLayout from '../../layouts/AppLayout';
+import { badgeClassForColor, campaignColorOptions } from '../../lib/colors';
 import type { CampaignItem, TagItem } from '../../types';
 
 interface Props {
@@ -9,60 +10,46 @@ interface Props {
     tags: TagItem[];
 }
 
-const colorOptions = [
-    { value: 'indigo', label: 'Indigo', badge: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300' },
-    { value: 'emerald', label: 'Emerald', badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' },
-    { value: 'sky', label: 'Sky', badge: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300' },
-    { value: 'amber', label: 'Amber', badge: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300' },
-    { value: 'rose', label: 'Rose', badge: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300' },
-    { value: 'violet', label: 'Violet', badge: 'bg-violet-100 text-violet-700 dark:bg-violet-950/70 dark:text-violet-300' },
-    { value: 'slate', label: 'Slate', badge: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' },
-];
-
-export function badgeClassForColor(color?: string): string {
-    return (
-        colorOptions.find((opt) => opt.value === color)?.badge ??
-        'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
-    );
-}
-
 export default function CampaignsIndex({ campaigns, tags }: Props) {
     const [editingCampaign, setEditingCampaign] = useState<CampaignItem | null>(null);
-    const [editName, setEditName] = useState('');
-    const [editDescription, setEditDescription] = useState('');
-    const [editColor, setEditColor] = useState('indigo');
+    const editForm = useForm<{
+        name: string;
+        description: string;
+        color: string;
+    }>({
+        name: '',
+        description: '',
+        color: 'indigo',
+    });
 
     function startEdit(campaign: CampaignItem) {
+        editForm.clearErrors();
         setEditingCampaign(campaign);
-        setEditName(campaign.name);
-        setEditDescription(campaign.description ?? '');
-        setEditColor(campaign.color || 'indigo');
+        editForm.setData({
+            name: campaign.name,
+            description: campaign.description ?? '',
+            color: campaign.color || 'indigo',
+        });
     }
 
     function submitEdit(event: React.FormEvent) {
         event.preventDefault();
         if (!editingCampaign) return;
 
-        router.patch(
-            `/campaigns/${editingCampaign.id}`,
-            {
-                name: editName,
-                description: editDescription.trim() || null,
-                color: editColor,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => setEditingCampaign(null),
-            },
-        );
+        editForm.transform((current) => ({
+            name: current.name,
+            description: current.description.trim() || null,
+            color: current.color,
+        }));
+
+        editForm.patch(`/campaigns/${editingCampaign.id}`, {
+            preserveScroll: true,
+            onSuccess: () => setEditingCampaign(null),
+        });
     }
 
     function handleDeleteCampaign(campaign: CampaignItem) {
-        if (
-            !window.confirm(
-                `Delete campaign "${campaign.name}"? Links inside this campaign will not be deleted.`,
-            )
-        ) {
+        if (!window.confirm(`Delete campaign "${campaign.name}"? Links inside this campaign will not be deleted.`)) {
             return;
         }
         router.delete(`/campaigns/${campaign.id}`, { preserveScroll: true });
@@ -77,6 +64,7 @@ export default function CampaignsIndex({ campaigns, tags }: Props) {
 
     return (
         <AppLayout>
+            <Head title="Campaigns & Tags" />
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
@@ -110,6 +98,7 @@ export default function CampaignsIndex({ campaigns, tags }: Props) {
                                                     name="name"
                                                     type="text"
                                                     required
+                                                    aria-label="Campaign name"
                                                     placeholder="e.g. Ramadan 2026"
                                                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                                 />
@@ -126,7 +115,7 @@ export default function CampaignsIndex({ campaigns, tags }: Props) {
                                                 aria-label="Campaign color"
                                                 className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                             >
-                                                {colorOptions.map((c) => (
+                                                {campaignColorOptions.map((c) => (
                                                     <option key={c.value} value={c.value}>
                                                         {c.label}
                                                     </option>
@@ -137,6 +126,7 @@ export default function CampaignsIndex({ campaigns, tags }: Props) {
                                         <input
                                             name="description"
                                             type="text"
+                                            aria-label="Campaign description"
                                             placeholder="Optional description..."
                                             className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                         />
@@ -180,35 +170,51 @@ export default function CampaignsIndex({ campaigns, tags }: Props) {
                                                         <input
                                                             type="text"
                                                             required
-                                                            value={editName}
-                                                            onChange={(e) => setEditName(e.target.value)}
+                                                            aria-label="Edit campaign name"
+                                                            value={editForm.data.name}
+                                                            onChange={(e) => editForm.setData('name', e.target.value)}
                                                             className="grow rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                                         />
                                                         <select
-                                                            value={editColor}
-                                                            onChange={(e) => setEditColor(e.target.value)}
+                                                            aria-label="Edit campaign color"
+                                                            value={editForm.data.color}
+                                                            onChange={(e) => editForm.setData('color', e.target.value)}
                                                             className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                                         >
-                                                            {colorOptions.map((c) => (
+                                                            {campaignColorOptions.map((c) => (
                                                                 <option key={c.value} value={c.value}>
                                                                     {c.label}
                                                                 </option>
                                                             ))}
                                                         </select>
                                                     </div>
+                                                    {editForm.errors.name && (
+                                                        <p className="text-xs text-rose-600 dark:text-rose-400">
+                                                            {editForm.errors.name}
+                                                        </p>
+                                                    )}
                                                     <input
                                                         type="text"
-                                                        value={editDescription}
-                                                        onChange={(e) => setEditDescription(e.target.value)}
+                                                        aria-label="Edit campaign description"
+                                                        value={editForm.data.description}
+                                                        onChange={(e) =>
+                                                            editForm.setData('description', e.target.value)
+                                                        }
                                                         placeholder="Description (optional)"
                                                         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                                     />
+                                                    {editForm.errors.description && (
+                                                        <p className="text-xs text-rose-600 dark:text-rose-400">
+                                                            {editForm.errors.description}
+                                                        </p>
+                                                    )}
                                                     <div className="flex items-center gap-2">
                                                         <button
                                                             type="submit"
-                                                            className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700"
+                                                            disabled={editForm.processing}
+                                                            className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
                                                         >
-                                                            Save
+                                                            {editForm.processing ? 'Saving...' : 'Save'}
                                                         </button>
                                                         <button
                                                             type="button"
@@ -285,6 +291,7 @@ export default function CampaignsIndex({ campaigns, tags }: Props) {
                                                     name="name"
                                                     type="text"
                                                     required
+                                                    aria-label="Tag name"
                                                     placeholder="e.g. instagram, vip, affiliate"
                                                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                                 />
@@ -301,7 +308,7 @@ export default function CampaignsIndex({ campaigns, tags }: Props) {
                                                 aria-label="Tag color"
                                                 className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                             >
-                                                {colorOptions.map((c) => (
+                                                {campaignColorOptions.map((c) => (
                                                     <option key={c.value} value={c.value}>
                                                         {c.label}
                                                     </option>

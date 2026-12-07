@@ -1,6 +1,6 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BarChart3, ExternalLink, FolderKanban, Pencil, Plus, QrCode, Search, Trash2, Upload } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import CopyButton from '../../components/CopyButton';
 import LinkFormModal from '../../components/LinkFormModal';
 import LinkResultCard from '../../components/LinkResultCard';
@@ -8,8 +8,8 @@ import Pagination from '../../components/Pagination';
 import QRCodeModal from '../../components/QRCodeModal';
 import StatusBadge from '../../components/StatusBadge';
 import AppLayout from '../../layouts/AppLayout';
+import { badgeClassForColor } from '../../lib/colors';
 import type { CampaignItem, CustomDomainItem, LinkItem, Paginated, SharedProps, TagItem } from '../../types';
-import { badgeClassForColor } from '../Campaigns/Index';
 
 interface Filters {
     q: string;
@@ -38,6 +38,13 @@ export default function LinksIndex({ links, filters, campaigns, tags, domains }:
     const [editingLink, setEditingLink] = useState<LinkItem | null>(null);
     const [qrLink, setQrLink] = useState<LinkItem | null>(null);
 
+    useEffect(() => {
+        setSearch(filters.q || '');
+        setStatus(filters.status || 'all');
+        setCampaign(filters.campaign || '');
+        setTag(filters.tag || '');
+    }, [filters.q, filters.status, filters.campaign, filters.tag]);
+
     function applyFilters(nextSearch: string, nextStatus: string, nextCampaign: string, nextTag: string) {
         router.get(
             '/links',
@@ -57,11 +64,7 @@ export default function LinksIndex({ links, filters, campaigns, tags, domains }:
     }
 
     function handleToggleStatus(link: LinkItem) {
-        router.patch(
-            `/links/${link.id}/status`,
-            { is_active: !link.is_active },
-            { preserveScroll: true },
-        );
+        router.patch(`/links/${link.id}/status`, { is_active: !link.is_active }, { preserveScroll: true });
     }
 
     function handleDelete(link: LinkItem) {
@@ -73,6 +76,7 @@ export default function LinksIndex({ links, filters, campaigns, tags, domains }:
 
     return (
         <AppLayout>
+            <Head title="My Links" />
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
@@ -112,6 +116,7 @@ export default function LinksIndex({ links, filters, campaigns, tags, domains }:
                                 <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
                                 <input
                                     type="text"
+                                    aria-label="Search links"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder="Search alias, title, or destination URL..."

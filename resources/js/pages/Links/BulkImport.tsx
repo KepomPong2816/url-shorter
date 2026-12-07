@@ -1,5 +1,6 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, Download, FileSpreadsheet, Upload, XCircle } from 'lucide-react';
+import { useRef } from 'react';
 import CopyButton from '../../components/CopyButton';
 import AppLayout from '../../layouts/AppLayout';
 import type { BulkImportSummary, CampaignItem, SharedProps, TagItem } from '../../types';
@@ -12,6 +13,7 @@ interface Props {
 export default function BulkImport({ campaigns, tags }: Props) {
     const page = usePage<SharedProps>();
     const summary = page.flash?.bulkSummary as BulkImportSummary | undefined;
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const { data, setData, post, processing, errors, reset } = useForm<{
         file: File | null;
@@ -30,12 +32,18 @@ export default function BulkImport({ campaigns, tags }: Props) {
         post('/links/bulk', {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => reset('file', 'csv_text'),
+            onSuccess: () => {
+                reset('file', 'csv_text');
+                if (fileInputRef.current) {
+                    fileInputRef.current.value = '';
+                }
+            },
         });
     }
 
     return (
         <AppLayout>
+            <Head title="Bulk Import Links" />
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="space-y-1">
@@ -78,6 +86,7 @@ export default function BulkImport({ campaigns, tags }: Props) {
                             <div className="mt-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center dark:border-slate-700 dark:bg-slate-950/60">
                                 <FileSpreadsheet className="size-8 text-indigo-500" />
                                 <input
+                                    ref={fileInputRef}
                                     id="csv-file"
                                     type="file"
                                     accept=".csv,text/csv"
@@ -90,7 +99,9 @@ export default function BulkImport({ campaigns, tags }: Props) {
                                     </p>
                                 )}
                             </div>
-                            {errors.file && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.file}</p>}
+                            {errors.file && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.file}</p>
+                            )}
                         </div>
 
                         <div>
@@ -157,7 +168,11 @@ export default function BulkImport({ campaigns, tags }: Props) {
                             />
                             {tags.length > 0 && (
                                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                    Existing tags: {tags.slice(0, 6).map((t) => `#${t.name}`).join(' ')}
+                                    Existing tags:{' '}
+                                    {tags
+                                        .slice(0, 6)
+                                        .map((t) => `#${t.name}`)
+                                        .join(' ')}
                                 </p>
                             )}
                         </div>

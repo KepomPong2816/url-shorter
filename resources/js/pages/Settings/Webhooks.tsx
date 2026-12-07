@@ -1,5 +1,6 @@
-import { router, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { CheckCircle2, Plus, Send, ShieldAlert, Trash2, Webhook } from 'lucide-react';
+import { useState } from 'react';
 import CopyButton from '../../components/CopyButton';
 import AppLayout from '../../layouts/AppLayout';
 import type { SharedProps, WebhookDeliveryItem, WebhookItem } from '../../types';
@@ -13,6 +14,11 @@ interface Props {
 export default function WebhooksIndex({ webhooks, deliveries, availableEvents }: Props) {
     const page = usePage<SharedProps>();
     const newSecret = page.flash?.newWebhookSecret as string | undefined;
+    const [testingId, setTestingId] = useState<number | null>(null);
+    const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [deletingId, setDeletingId] = useState<number | null>(null);
+
+    const webhookNames = new Map<number, string>(webhooks.map((wh) => [wh.id, wh.name]));
 
     const { data, setData, post, processing, errors, reset } = useForm<{
         name: string;
@@ -46,27 +52,49 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
     }
 
     function handleToggleActive(webhook: WebhookItem) {
-        router.patch(`/settings/webhooks/${webhook.id}`, { is_active: !webhook.is_active }, { preserveScroll: true });
+        router.patch(
+            `/settings/webhooks/${webhook.id}`,
+            { is_active: !webhook.is_active },
+            {
+                preserveScroll: true,
+                onStart: () => setTogglingId(webhook.id),
+                onFinish: () => setTogglingId(null),
+            },
+        );
     }
 
     function handleSendTest(webhook: WebhookItem) {
-        router.post(`/settings/webhooks/${webhook.id}/test`, {}, { preserveScroll: true });
+        router.post(
+            `/settings/webhooks/${webhook.id}/test`,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setTestingId(webhook.id),
+                onFinish: () => setTestingId(null),
+            },
+        );
     }
 
     function handleDelete(webhook: WebhookItem) {
         if (!window.confirm(`Delete webhook "${webhook.name}"?`)) {
             return;
         }
-        router.delete(`/settings/webhooks/${webhook.id}`, { preserveScroll: true });
+        router.delete(`/settings/webhooks/${webhook.id}`, {
+            preserveScroll: true,
+            onStart: () => setDeletingId(webhook.id),
+            onFinish: () => setDeletingId(null),
+        });
     }
 
     return (
         <AppLayout>
+            <Head title="Webhooks" />
             <div className="space-y-6">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Webhooks</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Receive real-time HMAC-SHA256 signed JSON notifications when links are created, clicked, or reach their click limit.
+                        Receive real-time HMAC-SHA256 signed JSON notifications when links are created, clicked, or
+                        reach their click limit.
                     </p>
                 </div>
 
@@ -91,8 +119,14 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                     <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Create Webhook Endpoint</h2>
                     <div className="grid gap-4 sm:grid-cols-3">
                         <div>
-                            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Name</label>
+                            <label
+                                htmlFor="webhook-name"
+                                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                            >
+                                Name
+                            </label>
                             <input
+                                id="webhook-name"
                                 type="text"
                                 required
                                 placeholder="Analytics Sink"
@@ -100,14 +134,20 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                                 onChange={(e) => setData('name', e.target.value)}
                                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.name && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.name}</p>}
+                            {errors.name && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.name}</p>
+                            )}
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                            <label
+                                htmlFor="webhook-url"
+                                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                            >
                                 Endpoint URL
                             </label>
                             <input
+                                id="webhook-url"
                                 type="url"
                                 required
                                 placeholder="https://hooks.example.com/shortify"
@@ -115,21 +155,30 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                                 onChange={(e) => setData('url', e.target.value)}
                                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.url && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.url}</p>}
+                            {errors.url && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.url}</p>
+                            )}
                         </div>
 
                         <div>
-                            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                                Custom Secret (Optional)
+                            <label
+                                htmlFor="webhook-secret"
+                                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+                            >
+                                Custom Secret (Optional, min. 16 chars)
                             </label>
                             <input
+                                id="webhook-secret"
                                 type="text"
+                                minLength={16}
                                 placeholder="Auto-generated whsec_..."
                                 value={data.secret}
                                 onChange={(e) => setData('secret', e.target.value)}
                                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.secret && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.secret}</p>}
+                            {errors.secret && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.secret}</p>
+                            )}
                         </div>
                     </div>
 
@@ -214,24 +263,27 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                                 <div className="flex flex-wrap items-center gap-2">
                                     <button
                                         type="button"
+                                        disabled={testingId === wh.id}
                                         onClick={() => handleSendTest(wh)}
-                                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300"
                                     >
                                         <Send className="size-3.5" />
-                                        <span>Send Test</span>
+                                        <span>{testingId === wh.id ? 'Sending...' : 'Send Test'}</span>
                                     </button>
                                     <button
                                         type="button"
+                                        disabled={togglingId === wh.id}
                                         onClick={() => handleToggleActive(wh)}
-                                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                                     >
                                         {wh.is_active ? 'Pause' : 'Enable'}
                                     </button>
                                     <button
                                         type="button"
+                                        disabled={deletingId === wh.id}
                                         onClick={() => handleDelete(wh)}
                                         aria-label={`Delete ${wh.name}`}
-                                        className="rounded-xl border border-rose-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/60"
+                                        className="rounded-xl border border-rose-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/60"
                                     >
                                         <Trash2 className="size-4" />
                                     </button>
@@ -252,15 +304,20 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                             <table className="w-full text-left text-xs">
                                 <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950 dark:text-slate-400">
                                     <tr>
+                                        <th className="px-4 py-2.5 font-medium">Webhook</th>
                                         <th className="px-4 py-2.5 font-medium">Event</th>
                                         <th className="px-4 py-2.5 font-medium">Status</th>
                                         <th className="px-4 py-2.5 font-medium">Duration</th>
+                                        <th className="px-4 py-2.5 font-medium">Details</th>
                                         <th className="px-4 py-2.5 font-medium">Delivered</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                     {deliveries.map((del) => (
                                         <tr key={del.id}>
+                                            <td className="px-4 py-2.5 font-medium text-slate-800 dark:text-slate-200">
+                                                {webhookNames.get(del.webhook_id) ?? `#${del.webhook_id}`}
+                                            </td>
                                             <td className="px-4 py-2.5 font-mono text-slate-800 dark:text-slate-200">
                                                 {del.event_type}
                                             </td>
@@ -280,7 +337,16 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                                             <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">
                                                 {del.duration_ms} ms
                                             </td>
-                                            <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">
+                                            <td className="max-w-xs truncate px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                                                {del.error_message ? (
+                                                    <span className="text-rose-600 dark:text-rose-400">
+                                                        {del.error_message}
+                                                    </span>
+                                                ) : (
+                                                    (del.response_excerpt ?? 'OK')
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 dark:text-slate-400">
                                                 {new Date(del.delivered_at).toLocaleString('en-US')}
                                             </td>
                                         </tr>

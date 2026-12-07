@@ -1,9 +1,10 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import GuestLayout from '../../layouts/GuestLayout';
 
 export default function Register() {
     return (
         <GuestLayout>
+            <Head title="Create Account" />
             <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-16">
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
                     <h1 className="text-xl font-bold text-slate-900 dark:text-white">Create a New Account</h1>
@@ -110,7 +111,10 @@ export default function Register() {
 
                     <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
                         Already have an account?{' '}
-                        <Link href="/login" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                        <Link
+                            href="/login"
+                            className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                        >
                             Sign in here
                         </Link>
                     </p>

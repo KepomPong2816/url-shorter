@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Calendar, Eye, Globe, Users } from 'lucide-react';
 import { CountryBadge, DeviceLabel } from '../../components/CountryBadge';
 import AppLayout from '../../layouts/AppLayout';
@@ -33,6 +33,7 @@ export default function VisitorsIndex({ report }: Props) {
 
     return (
         <AppLayout>
+            <Head title="Website Visitor Logs" />
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
@@ -104,7 +105,9 @@ export default function VisitorsIndex({ report }: Props) {
                             <span className="text-xs font-medium uppercase">Countries</span>
                             <Globe className="size-4 text-amber-600 dark:text-amber-400" />
                         </div>
-                        <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{summary.country_count}</p>
+                        <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+                            {summary.country_count}
+                        </p>
                     </div>
                 </div>
 
@@ -154,7 +157,10 @@ export default function VisitorsIndex({ report }: Props) {
                             ) : (
                                 <div className="mt-4 flex h-40 items-end gap-1.5 overflow-x-auto pt-4">
                                     {timeline.map((point) => {
-                                        const heightPct = Math.max(8, Math.round((point.visits / maxTimelineVisits) * 100));
+                                        const heightPct = Math.max(
+                                            8,
+                                            Math.round((point.visits / maxTimelineVisits) * 100),
+                                        );
                                         return (
                                             <div
                                                 key={point.bucket}
@@ -171,7 +177,9 @@ export default function VisitorsIndex({ report }: Props) {
                                                     />
                                                 </div>
                                                 <span className="max-w-full truncate text-[10px] text-slate-400 dark:text-slate-500">
-                                                    {point.bucket.slice(5)}
+                                                    {point.bucket.length > 10
+                                                        ? point.bucket.slice(11, 16)
+                                                        : point.bucket.slice(5)}
                                                 </span>
                                             </div>
                                         );
@@ -220,12 +228,17 @@ export default function VisitorsIndex({ report }: Props) {
                         ) : (
                             <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
                                 {top_pages.map((pageItem) => (
-                                    <div key={pageItem.path} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                                    <div
+                                        key={pageItem.path}
+                                        className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                                    >
                                         <span className="truncate font-mono text-xs text-slate-700 dark:text-slate-300">
                                             {pageItem.path}
                                         </span>
                                         <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
-                                            <strong className="text-slate-900 dark:text-white">{pageItem.visits}</strong>{' '}
+                                            <strong className="text-slate-900 dark:text-white">
+                                                {pageItem.visits}
+                                            </strong>{' '}
                                             · {pageItem.unique_visitors} unique
                                         </span>
                                     </div>
@@ -259,10 +272,7 @@ export default function VisitorsIndex({ report }: Props) {
                                                     {new Date(visit.visited_at).toLocaleString('en-US')}
                                                 </td>
                                                 <td className="py-2.5 pr-3 whitespace-nowrap">
-                                                    <CountryBadge
-                                                        code={visit.country_code}
-                                                        name={visit.country_name}
-                                                    />
+                                                    <CountryBadge code={visit.country_code} name={visit.country_name} />
                                                 </td>
                                                 <td className="max-w-44 truncate py-2.5 pr-3 font-mono text-slate-700 dark:text-slate-300">
                                                     {visit.path}

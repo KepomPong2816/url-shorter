@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     ArrowLeft,
     Download,
@@ -13,7 +13,7 @@ import {
     Tag,
     Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BreakdownBars, ClickTimelineChart } from '../../components/AnalyticsCharts';
 import CopyButton from '../../components/CopyButton';
 import { CountryBadge } from '../../components/CountryBadge';
@@ -21,8 +21,8 @@ import LinkTargetsPanel from '../../components/LinkTargetsPanel';
 import QRCodeModal from '../../components/QRCodeModal';
 import StatusBadge from '../../components/StatusBadge';
 import AppLayout from '../../layouts/AppLayout';
+import { badgeClassForColor } from '../../lib/colors';
 import type { LinkAnalyticsReport, LinkItem, LinkTargetItem } from '../../types';
-import { badgeClassForColor } from '../Campaigns/Index';
 
 interface Props {
     link: LinkItem;
@@ -60,6 +60,11 @@ export default function LinksShow({ link, analytics, targets }: Props) {
     const [fetchingTitle, setFetchingTitle] = useState(false);
     const [fromDate, setFromDate] = useState(filters.from || '');
     const [toDate, setToDate] = useState(filters.to || '');
+
+    useEffect(() => {
+        setFromDate(filters.from || '');
+        setToDate(filters.to || '');
+    }, [filters.from, filters.to]);
 
     function applyFilter(nextRange: string, nextFrom: string, nextTo: string, nextExcludeBots: boolean) {
         const params: Record<string, string> = {
@@ -107,6 +112,7 @@ export default function LinksShow({ link, analytics, targets }: Props) {
 
     return (
         <AppLayout>
+            <Head title={`Analytics · /${link.slug}`} />
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="space-y-2">
@@ -306,7 +312,9 @@ export default function LinksShow({ link, analytics, targets }: Props) {
                 </div>
 
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">Click Performance Over Time</h2>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Click Performance Over Time
+                    </h2>
                     <ClickTimelineChart points={timeline} />
                 </div>
 
@@ -352,7 +360,9 @@ export default function LinksShow({ link, analytics, targets }: Props) {
                     <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                         <div className="flex items-center gap-2">
                             <Globe className="size-4 text-indigo-600 dark:text-indigo-400" />
-                            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Clicks by Country</h2>
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                                Clicks by Country
+                            </h2>
                         </div>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             Country distribution resolved from proxy headers or visitor IP geolocation.

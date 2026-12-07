@@ -1,4 +1,4 @@
-import { Form, router, usePage } from '@inertiajs/react';
+import { Form, Head, router, usePage } from '@inertiajs/react';
 import { AlertTriangle, KeyRound, Plus, Terminal, Trash2 } from 'lucide-react';
 import CopyButton from '../../components/CopyButton';
 import AppLayout from '../../layouts/AppLayout';
@@ -22,6 +22,7 @@ export default function TokensIndex({ tokens }: Props) {
 
     return (
         <AppLayout>
+            <Head title="API Tokens" />
             <div className="space-y-6">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 dark:text-white">API Tokens</h1>
@@ -63,7 +64,11 @@ export default function TokensIndex({ tokens }: Props) {
                         {({ errors, processing }) => (
                             <div className="grid gap-3 md:grid-cols-[1fr_200px_auto]">
                                 <div>
+                                    <label htmlFor="token-name" className="sr-only">
+                                        Token name
+                                    </label>
                                     <input
+                                        id="token-name"
                                         name="name"
                                         type="text"
                                         required
@@ -76,7 +81,11 @@ export default function TokensIndex({ tokens }: Props) {
                                 </div>
 
                                 <div>
+                                    <label htmlFor="token-expiry" className="sr-only">
+                                        Expiry days
+                                    </label>
                                     <input
+                                        id="token-expiry"
                                         name="expires_in_days"
                                         type="number"
                                         min={1}
@@ -136,7 +145,9 @@ export default function TokensIndex({ tokens }: Props) {
                                             </code>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                                            <span>Created {new Date(token.created_at).toLocaleDateString('en-US')}</span>
+                                            <span>
+                                                Created {new Date(token.created_at).toLocaleDateString('en-US')}
+                                            </span>
                                             <span>
                                                 Last used:{' '}
                                                 {token.last_used_at
@@ -175,7 +186,7 @@ export default function TokensIndex({ tokens }: Props) {
 
                     <div className="mt-4 space-y-3 text-xs">
                         <pre className="overflow-x-auto rounded-xl bg-slate-900 p-4 text-slate-100 dark:bg-slate-950">
-{`# Create a short link
+                            {`# Create a short link
 curl -X POST ${baseUrl}/api/v1/links \\
   -H "Authorization: Bearer YOUR_API_TOKEN" \\
   -H "Content-Type: application/json" \\

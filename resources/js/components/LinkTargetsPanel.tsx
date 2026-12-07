@@ -28,9 +28,7 @@ export default function LinkTargetsPanel({ linkId, defaultUrl, targets }: Props)
 
     const deviceTargets = targets.filter((t) => t.rule_type === 'device');
     const splitTargets = targets.filter((t) => t.rule_type === 'split');
-    const totalActiveSplitWeight = splitTargets
-        .filter((t) => t.is_active)
-        .reduce((sum, t) => sum + t.weight, 0);
+    const totalActiveSplitWeight = splitTargets.filter((t) => t.is_active).reduce((sum, t) => sum + t.weight, 0);
 
     function submit(event: React.FormEvent) {
         event.preventDefault();
@@ -167,7 +165,9 @@ export default function LinkTargetsPanel({ linkId, defaultUrl, targets }: Props)
                             id="target-label"
                             type="text"
                             required
-                            placeholder={data.rule_type === 'device' ? 'e.g. iOS App Store' : 'e.g. Variant B (Green CTA)'}
+                            placeholder={
+                                data.rule_type === 'device' ? 'e.g. iOS App Store' : 'e.g. Variant B (Green CTA)'
+                            }
                             value={data.label}
                             onChange={(e) => setData('label', e.target.value)}
                             className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
@@ -279,7 +279,11 @@ export default function LinkTargetsPanel({ linkId, defaultUrl, targets }: Props)
                                             <button
                                                 type="button"
                                                 onClick={() => handleToggle(target)}
-                                                aria-label={target.is_active ? `Pause ${target.label}` : `Enable ${target.label}`}
+                                                aria-label={
+                                                    target.is_active
+                                                        ? `Pause ${target.label}`
+                                                        : `Enable ${target.label}`
+                                                }
                                                 className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                                             >
                                                 {target.is_active ? (
@@ -345,7 +349,11 @@ export default function LinkTargetsPanel({ linkId, defaultUrl, targets }: Props)
                                                 <button
                                                     type="button"
                                                     onClick={() => handleToggle(target)}
-                                                    aria-label={target.is_active ? `Pause ${target.label}` : `Enable ${target.label}`}
+                                                    aria-label={
+                                                        target.is_active
+                                                            ? `Pause ${target.label}`
+                                                            : `Enable ${target.label}`
+                                                    }
                                                     className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                                                 >
                                                     {target.is_active ? (

@@ -18,12 +18,20 @@ export default function ThemeToggle({ className = '' }: { className?: string }) 
         setIsDark(getIsDark());
 
         const sync = () => setIsDark(getIsDark());
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== STORAGE_KEY && event.key !== null) {
+                return;
+            }
+            const nextDark = event.newValue === 'dark';
+            document.documentElement.classList.toggle('dark', nextDark);
+            setIsDark(nextDark);
+        };
         window.addEventListener(THEME_EVENT, sync);
-        window.addEventListener('storage', sync);
+        window.addEventListener('storage', onStorage);
 
         return () => {
             window.removeEventListener(THEME_EVENT, sync);
-            window.removeEventListener('storage', sync);
+            window.removeEventListener('storage', onStorage);
         };
     }, []);
 

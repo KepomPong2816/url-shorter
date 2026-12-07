@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { CampaignItem, CustomDomainItem, LinkItem, TagItem } from '../types';
 
 interface LinkFormModalProps {
@@ -33,6 +33,8 @@ export default function LinkFormModal({
     onClose,
 }: LinkFormModalProps) {
     const isEditing = editingLink !== null;
+    const [initialExpiresAt, setInitialExpiresAt] = useState('');
+    const [initialCustomDomainId, setInitialCustomDomainId] = useState('');
 
     const { data, setData, post, patch, processing, errors, reset, clearErrors, transform } = useForm({
         original_url: '',
@@ -53,26 +55,49 @@ export default function LinkFormModal({
         }
         clearErrors();
         if (editingLink) {
+            const formattedExpiry = toDatetimeLocal(editingLink.expires_at);
+            const domainID = editingLink.custom_domain ? String(editingLink.custom_domain.id) : '';
+            setInitialExpiresAt(formattedExpiry);
+            setInitialCustomDomainId(domainID);
             setData({
                 original_url: editingLink.original_url,
                 slug: editingLink.slug,
                 title: editingLink.title ?? '',
                 campaign_id: editingLink.campaign ? String(editingLink.campaign.id) : '',
-                custom_domain_id: editingLink.custom_domain ? String(editingLink.custom_domain.id) : '',
+                custom_domain_id: domainID,
                 tags_text: editingLink.tags?.map((t) => t.name).join(', ') ?? '',
-                expires_at: toDatetimeLocal(editingLink.expires_at),
+                expires_at: formattedExpiry,
                 max_clicks: editingLink.max_clicks != null ? String(editingLink.max_clicks) : '',
                 password: '',
                 remove_password: false,
             });
         } else {
+            setInitialExpiresAt('');
+            setInitialCustomDomainId('');
             reset();
         }
     }, [open, editingLink]);
 
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                onClose();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [open, onClose]);
+
     if (!open) {
         return null;
     }
+
+    const boundDomainMissing =
+        Boolean(editingLink?.custom_domain) && !domains.some((dom) => dom.id === editingLink?.custom_domain?.id);
+    const showDomainField = domains.length > 0 || boundDomainMissing || Boolean(errors.custom_domain_id);
 
     function appendTag(tagName: string) {
         const current = data.tags_text
@@ -93,18 +118,26 @@ export default function LinkFormModal({
                 .map((t) => t.trim())
                 .filter(Boolean);
 
-            return {
+            const payload: Record<string, unknown> = {
                 original_url: current.original_url,
                 slug: current.slug.trim() || null,
                 title: current.title.trim() || null,
                 campaign_id: current.campaign_id ? Number(current.campaign_id) : null,
-                custom_domain_id: current.custom_domain_id ? Number(current.custom_domain_id) : null,
                 tags: parsedTags,
-                expires_at: current.expires_at ? new Date(current.expires_at).toISOString() : null,
                 max_clicks: current.max_clicks.trim() ? Number(current.max_clicks) : null,
-                password: current.password ? current.password : null,
+                password: current.remove_password ? null : current.password || null,
                 remove_password: current.remove_password,
             };
+
+            if (!isEditing || current.expires_at !== initialExpiresAt) {
+                payload.expires_at = current.expires_at ? new Date(current.expires_at).toISOString() : null;
+            }
+
+            if (!isEditing || current.custom_domain_id !== initialCustomDomainId) {
+                payload.custom_domain_id = current.custom_domain_id ? Number(current.custom_domain_id) : null;
+            }
+
+            return payload;
         });
 
         const options = {
@@ -126,11 +159,16 @@ export default function LinkFormModal({
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs dark:bg-black/70"
             role="dialog"
             aria-modal="true"
-            aria-label={isEditing ? 'Edit Link' : 'Create New Link'}
+            aria-labelledby="link-form-modal-title"
+            onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                    onClose();
+                }
+            }}
         >
-            <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                    <h2 id="link-form-modal-title" className="text-lg font-semibold text-slate-900 dark:text-white">
                         {isEditing ? 'Edit Short Link' : 'Create New Short Link'}
                     </h2>
                     <button
@@ -160,7 +198,9 @@ export default function LinkFormModal({
                             onChange={(e) => setData('original_url', e.target.value)}
                             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
-                        {errors.original_url && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.original_url}</p>}
+                        {errors.original_url && (
+                            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.original_url}</p>
+                        )}
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -179,7 +219,9 @@ export default function LinkFormModal({
                                 onChange={(e) => setData('slug', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.slug && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.slug}</p>}
+                            {errors.slug && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.slug}</p>
+                            )}
                         </div>
 
                         <div>
@@ -200,7 +242,9 @@ export default function LinkFormModal({
                             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                                 Leave blank to auto-fetch the page title in the background.
                             </p>
-                            {errors.title && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.title}</p>}
+                            {errors.title && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.title}</p>
+                            )}
                         </div>
                     </div>
 
@@ -259,7 +303,7 @@ export default function LinkFormModal({
                         </div>
                     </div>
 
-                    {domains.length > 0 && (
+                    {showDomainField && (
                         <div>
                             <label
                                 htmlFor="link-custom-domain"
@@ -274,6 +318,11 @@ export default function LinkFormModal({
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             >
                                 <option value="">Default Domain</option>
+                                {boundDomainMissing && editingLink?.custom_domain && (
+                                    <option value={String(editingLink.custom_domain.id)}>
+                                        {editingLink.custom_domain.domain} ({editingLink.custom_domain.status})
+                                    </option>
+                                )}
                                 {domains.map((dom) => (
                                     <option key={dom.id} value={String(dom.id)}>
                                         {dom.domain}
@@ -281,7 +330,9 @@ export default function LinkFormModal({
                                 ))}
                             </select>
                             {errors.custom_domain_id && (
-                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.custom_domain_id}</p>
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                    {errors.custom_domain_id}
+                                </p>
                             )}
                         </div>
                     )}
@@ -301,7 +352,9 @@ export default function LinkFormModal({
                                 onChange={(e) => setData('expires_at', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.expires_at && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.expires_at}</p>}
+                            {errors.expires_at && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.expires_at}</p>
+                            )}
                         </div>
 
                         <div>
@@ -320,7 +373,9 @@ export default function LinkFormModal({
                                 onChange={(e) => setData('max_clicks', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.max_clicks && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.max_clicks}</p>}
+                            {errors.max_clicks && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.max_clicks}</p>
+                            )}
                         </div>
 
                         <div>
@@ -335,13 +390,19 @@ export default function LinkFormModal({
                             <input
                                 id="link-password"
                                 type="password"
-                                placeholder={isEditing && editingLink?.has_password ? 'Leave blank to keep current' : 'Min. 4 characters'}
+                                placeholder={
+                                    isEditing && editingLink?.has_password
+                                        ? 'Leave blank to keep current'
+                                        : 'Min. 4 characters'
+                                }
                                 value={data.password}
                                 disabled={data.remove_password}
                                 onChange={(e) => setData('password', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 disabled:bg-slate-100 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800"
                             />
-                            {errors.password && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.password}</p>}
+                            {errors.password && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.password}</p>
+                            )}
                         </div>
                     </div>
 

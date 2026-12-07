@@ -1,4 +1,4 @@
-import { Form, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ArrowRight, ChevronDown, Clock, Link2, QrCode, Shield, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import CopyButton from '../components/CopyButton';
@@ -22,6 +22,7 @@ export default function Welcome({ recentLinks }: Props) {
 
     return (
         <GuestLayout>
+            <Head title="Shortify — URL Shortener & QR Code Generator" />
             <section className="relative overflow-hidden bg-gradient-to-b from-indigo-50/70 via-white to-slate-50 pt-14 pb-16 dark:from-indigo-950/30 dark:via-slate-950 dark:to-slate-950">
                 <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
                     <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white px-3.5 py-1 text-xs font-semibold text-indigo-700 shadow-2xs dark:border-indigo-800/70 dark:bg-slate-900 dark:text-indigo-300">

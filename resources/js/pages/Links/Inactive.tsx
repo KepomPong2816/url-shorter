@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { Ban } from 'lucide-react';
 import GuestLayout from '../../layouts/GuestLayout';
 
@@ -12,6 +12,7 @@ export default function Inactive({ slug, reason }: Props) {
 
     return (
         <GuestLayout>
+            <Head title={isLimitReached ? 'Click Limit Reached' : 'Link Disabled'} />
             <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-20 text-center">
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div
@@ -29,12 +30,14 @@ export default function Inactive({ slug, reason }: Props) {
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                         {isLimitReached ? (
                             <>
-                                The link <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
+                                The link{' '}
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
                                 reached its maximum click limit and is no longer redirecting.
                             </>
                         ) : (
                             <>
-                                The link <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
+                                The link{' '}
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
                                 been disabled by its owner and is currently unavailable.
                             </>
                         )}
