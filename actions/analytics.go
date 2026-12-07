@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"io"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -415,60 +414,43 @@ func GetUserClickTrend(ctx context.Context, userID int64, days int) (int64, []Cl
 	if days <= 0 {
 		days = 7
 	}
-	now := date.Now(ctx)
+	now := date.Now(ctx).UTC()
 	since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(days - 1))
 
-	type userClickRow struct {
-		ClickedAt time.Time `db:"clicked_at"`
-		IPHash    string    `db:"ip_hash"`
-	}
-
+	dayExpr := sqlTimeBucketExpr(ctx, "link_clicks.clicked_at", false)
 	rows, err := db.Table("link_clicks").
 		Join("links", "links.id", "=", "link_clicks.link_id").
 		WhereEq("links.user_id", userID).
 		WhereEq("link_clicks.is_bot", false).
 		WhereGe("link_clicks.clicked_at", since).
-		Select("link_clicks.clicked_at as clicked_at", "link_clicks.ip_hash as ip_hash").
-		OrderBy("link_clicks.clicked_at").
-		Get[userClickRow](ctx)
+		SelectRaw(dayExpr + " as bucket").
+		SelectRaw("count(*) as clicks").
+		SelectRaw("count(distinct link_clicks.ip_hash) as unique_visitors").
+		GroupBy("bucket").
+		OrderBy("bucket").
+		Get[ClickTimelinePoint](ctx)
 	if err != nil {
 		return 0, nil, err
 	}
 
-	type bucketAgg struct {
-		clicks int64
-		ips    map[string]struct{}
-	}
-
-	buckets := make(map[string]*bucketAgg)
+	buckets := make(map[string]ClickTimelinePoint, len(rows))
+	var totalClicks int64
 	for _, row := range rows {
-		key := row.ClickedAt.UTC().Format("2006-01-02")
-		agg, exists := buckets[key]
-		if !exists {
-			agg = &bucketAgg{ips: make(map[string]struct{})}
-			buckets[key] = agg
-		}
-		agg.clicks++
-		agg.ips[row.IPHash] = struct{}{}
+		buckets[row.Bucket] = row
+		totalClicks += row.Clicks
 	}
 
 	trend := make([]ClickTimelinePoint, 0, days)
 	for offset := range days {
 		dayKey := since.AddDate(0, 0, offset).Format("2006-01-02")
-		agg := buckets[dayKey]
-		var clicks, unique int64
-		if agg != nil {
-			clicks = agg.clicks
-			unique = int64(len(agg.ips))
+		point, exists := buckets[dayKey]
+		if !exists {
+			point = ClickTimelinePoint{Bucket: dayKey}
 		}
-		trend = append(trend, ClickTimelinePoint{
-			Bucket:         dayKey,
-			Clicks:         clicks,
-			UniqueVisitors: unique,
-		})
+		trend = append(trend, point)
 	}
 
-	return int64(len(rows)), trend, nil
+	return totalClicks, trend, nil
 }
 
 func SanitizeCSVCell(value string) string {
@@ -646,58 +628,14 @@ func queryClickCountries(ctx context.Context, linkID int64, since, until *time.T
 }
 
 func queryClickTimeline(ctx context.Context, linkID int64, since, until *time.Time, excludeBots, hourly bool) ([]ClickTimelinePoint, error) {
-	type timelineRow struct {
-		ClickedAt time.Time `db:"clicked_at"`
-		IPHash    string    `db:"ip_hash"`
-	}
-
-	rows, err := applyClickFilters(db.Table("link_clicks").WhereEq("link_id", linkID), since, until, excludeBots).
-		Select("clicked_at", "ip_hash").
-		OrderBy("clicked_at").
-		Get[timelineRow](ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	type bucketAgg struct {
-		clicks int64
-		ips    map[string]struct{}
-	}
-
-	buckets := make(map[string]*bucketAgg)
-	layout := "2006-01-02"
-	if hourly {
-		layout = "2006-01-02 15:00"
-	}
-
-	for _, row := range rows {
-		key := row.ClickedAt.UTC().Format(layout)
-		agg, exists := buckets[key]
-		if !exists {
-			agg = &bucketAgg{ips: make(map[string]struct{})}
-			buckets[key] = agg
-		}
-		agg.clicks++
-		agg.ips[row.IPHash] = struct{}{}
-	}
-
-	keys := make([]string, 0, len(buckets))
-	for k := range buckets {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	out := make([]ClickTimelinePoint, 0, len(keys))
-	for _, k := range keys {
-		agg := buckets[k]
-		out = append(out, ClickTimelinePoint{
-			Bucket:         k,
-			Clicks:         agg.clicks,
-			UniqueVisitors: int64(len(agg.ips)),
-		})
-	}
-
-	return out, nil
+	bucketExpr := sqlTimeBucketExpr(ctx, "clicked_at", hourly)
+	return applyClickFilters(db.Table("link_clicks").WhereEq("link_id", linkID), since, until, excludeBots).
+		SelectRaw(bucketExpr + " as bucket").
+		SelectRaw("count(*) as clicks").
+		SelectRaw("count(distinct ip_hash) as unique_visitors").
+		GroupBy("bucket").
+		OrderBy("bucket").
+		Get[ClickTimelinePoint](ctx)
 }
 
 func queryUTMCampaigns(ctx context.Context, linkID int64, since, until *time.Time, excludeBots bool) ([]UTMCampaignStat, error) {
@@ -840,9 +778,7 @@ func trimPtr(raw string, maxLen int) *string {
 	if trimmed == "" {
 		return nil
 	}
-	if len(trimmed) > maxLen {
-		trimmed = trimmed[:maxLen]
-	}
+	trimmed = TruncateRunes(trimmed, maxLen)
 	return &trimmed
 }
 

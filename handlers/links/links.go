@@ -2,6 +2,7 @@ package links
 
 import (
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -124,12 +125,11 @@ func Index(r *web.Request) *web.Response {
 		With("campaign", "tags", "custom_domain")
 
 	if q := strings.TrimSpace(filters.Q); q != "" {
-		like := "%" + q + "%"
-		query = query.WhereGroup(func(b *model.Builder[models.Link]) *model.Builder[models.Link] {
-			return b.WhereLike("slug", like, false).
-				OrWhereLike("original_url", like, false).
-				OrWhereLike("title", like, false)
-		})
+		like := "%" + strings.ToLower(actions.EscapeLike(q)) + "%"
+		query = query.WhereRaw(
+			"(lower(slug) like ? escape '!' or lower(original_url) like ? escape '!' or lower(coalesce(title, '')) like ? escape '!')",
+			like, like, like,
+		)
 	}
 
 	if camp := strings.TrimSpace(filters.Campaign); camp != "" {
@@ -283,7 +283,9 @@ func Store(r *web.Request) *web.Response {
 		link = fresh
 	}
 
-	_ = model.Load(r, &link, "campaign", "tags", "custom_domain")
+	if loadErr := model.Load(r, &link, "campaign", "tags", "custom_domain"); loadErr != nil {
+		slog.WarnContext(r, "failed to load link relations", "link_id", link.ID, "error", loadErr)
+	}
 	view := actions.BuildLinkView(r, link, true)
 
 	jobs.DispatchWebhooksForUser(r, user.ID, models.WebhookEventLinkCreated, map[string]any{
@@ -319,11 +321,19 @@ func Update(r *web.Request) *web.Response {
 	oldSlug := link.Slug
 	newSlug := oldSlug
 
-	values := db.Values{
-		"original_url": form.OriginalURL,
-		"title":        form.Title,
-		"expires_at":   form.ExpiresAt,
-		"max_clicks":   form.MaxClicks,
+	values := db.Values{}
+
+	if originalURL, present := form.OriginalURL.Get(); present {
+		values["original_url"] = strings.TrimSpace(originalURL)
+	}
+	if title, present := form.Title.Get(); present {
+		values["title"] = title
+	}
+	if expiresAt, present := form.ExpiresAt.Get(); present {
+		values["expires_at"] = expiresAt
+	}
+	if maxClicks, present := form.MaxClicks.Get(); present {
+		values["max_clicks"] = maxClicks
 	}
 
 	if campaignID, present := form.CampaignID.Get(); present {

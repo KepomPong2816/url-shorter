@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	mailtrap "github.com/mailtrap/mailtrap-go"
 	"go.laravel.com/mail"
@@ -41,9 +42,11 @@ func (t *Mailtrap) Send(ctx context.Context, email *mail.Email) error {
 		}
 		opts = append(opts, mailtrap.WithBaseURL(host, t.BaseURL))
 	}
-	if t.HTTPClient != nil {
-		opts = append(opts, mailtrap.WithHTTPClient(t.HTTPClient))
+	httpClient := t.HTTPClient
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 10 * time.Second}
 	}
+	opts = append(opts, mailtrap.WithHTTPClient(httpClient))
 
 	client, err := mailtrap.NewClient(t.Token, opts...)
 	if err != nil {
@@ -58,7 +61,7 @@ func (t *Mailtrap) Send(ctx context.Context, email *mail.Email) error {
 		Subject:  email.Subject,
 		Text:     email.Text,
 		HTML:     email.HTML,
-		Category: cmp.Or(email.Tags["category"], t.Category, email.MailableName),
+		Category: cmp.Or(t.Category, email.Tags["category"], email.MailableName),
 		Headers:  email.Headers,
 	}
 	if len(email.ReplyTo) > 0 {

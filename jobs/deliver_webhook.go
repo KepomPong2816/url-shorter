@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"go.laravel.com/model"
@@ -18,15 +19,34 @@ type DeliverWebhook struct {
 }
 
 func (j DeliverWebhook) Handle(ctx context.Context) error {
-	if _, err := actions.DeliverWebhook(ctx, j.WebhookID, j.EventType, j.Data); err != nil {
+	delivery, err := actions.DeliverWebhook(ctx, j.WebhookID, j.EventType, j.Data)
+	if err != nil {
 		slog.DebugContext(ctx, "webhook delivery failed", "webhook_id", j.WebhookID, "event", j.EventType, "error", err)
+
+		// Retry on transient transport failures, rate limits, or 5xx responses,
+		// while treating client 4xx errors and SSRF blocks as terminal.
+		var statusRetryable bool
+		if delivery.StatusCode != nil {
+			statusRetryable = *delivery.StatusCode >= 500 || *delivery.StatusCode == 429
+		} else if delivery.ID > 0 {
+			statusRetryable = true
+		}
+
+		if statusRetryable && !errors.Is(err, context.Canceled) {
+			return err
+		}
 	}
 
 	return nil
 }
 
 func DispatchWebhooksForUser(ctx context.Context, userID int64, eventType string, data map[string]any) {
-	if userID <= 0 {
+	DispatchWebhooksForUserBatch(ctx, userID, eventType, []map[string]any{data})
+}
+
+// DispatchWebhooksForUserBatch dispatches an event for multiple payloads using a single webhook query.
+func DispatchWebhooksForUserBatch(ctx context.Context, userID int64, eventType string, items []map[string]any) {
+	if userID <= 0 || len(items) == 0 {
 		return
 	}
 
@@ -43,10 +63,14 @@ func DispatchWebhooksForUser(ctx context.Context, userID int64, eventType string
 		if !wh.SubscribesTo(eventType) {
 			continue
 		}
-		_, _ = queue.Dispatch(ctx, DeliverWebhook{
-			WebhookID: wh.ID,
-			EventType: eventType,
-			Data:      data,
-		})
+		for _, data := range items {
+			if _, dispErr := queue.Dispatch(ctx, DeliverWebhook{
+				WebhookID: wh.ID,
+				EventType: eventType,
+				Data:      data,
+			}); dispErr != nil {
+				slog.WarnContext(ctx, "failed to dispatch webhook job", "webhook_id", wh.ID, "event", eventType, "error", dispErr)
+			}
+		}
 	}
 }

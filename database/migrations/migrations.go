@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_03_000016_create_webhooks_table", Run: createWebhooksTable},
 	{Name: "2026_12_03_000017_create_webhook_deliveries_table", Run: createWebhookDeliveriesTable},
 	{Name: "2026_12_03_000018_add_is_admin_to_users_table", Run: addIsAdminToUsersTable},
+	{Name: "2026_12_08_000020_add_performance_indexes", Run: addPerformanceIndexes},
 }

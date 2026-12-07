@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/netip"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
@@ -310,7 +309,7 @@ func ParseUserAgent(ua string) (deviceType, browser, os string, isBot bool) {
 
 	botSignatures := []string{
 		"bot", "crawler", "spider", "slurp", "curl/", "wget/", "python-requests",
-		"go-http-client", "headless", "whatsapp", "telegrambot", "facebookexternalhit",
+		"go-http-client", "headless", "whatsapp/", "telegrambot", "facebookexternalhit",
 		"twitterbot", "slackbot", "discordbot",
 	}
 	for _, sig := range botSignatures {
@@ -372,10 +371,7 @@ func ExtractRefererHost(rawReferer string) *string {
 		return nil
 	}
 
-	host := strings.ToLower(parsed.Hostname())
-	if len(host) > 255 {
-		host = host[:255]
-	}
+	host := TruncateRunes(strings.ToLower(parsed.Hostname()), 255)
 
 	return &host
 }
@@ -397,9 +393,7 @@ func RecordWebsiteVisit(ctx context.Context, input RecordVisitInput) error {
 	if path == "" {
 		path = "/"
 	}
-	if len(path) > 255 {
-		path = path[:255]
-	}
+	path = TruncateRunes(path, 255)
 
 	visitedAt := input.VisitedAt
 	if visitedAt.IsZero() {
@@ -441,7 +435,7 @@ func RecordWebsiteVisit(ctx context.Context, input RecordVisitInput) error {
 }
 
 func GetWebsiteVisitOverview(ctx context.Context) (WebsiteVisitOverview, error) {
-	now := date.Now(ctx)
+	now := date.Now(ctx).UTC()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 
 	base := db.Table("website_visits").WhereEq("is_bot", false)
@@ -481,7 +475,7 @@ func GetWebsiteVisitOverview(ctx context.Context) (WebsiteVisitOverview, error) 
 }
 
 func GetWebsiteVisitReport(ctx context.Context, filter VisitReportFilter) (WebsiteVisitReport, error) {
-	now := date.Now(ctx)
+	now := date.Now(ctx).UTC()
 	rangeKey := normalizeVisitRange(filter.Range)
 	since := visitRangeStart(now, rangeKey)
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -612,58 +606,14 @@ func queryDeviceStats(ctx context.Context, since *time.Time, includeBots bool) (
 }
 
 func queryTimeline(ctx context.Context, since *time.Time, includeBots bool, hourly bool) ([]TimelinePoint, error) {
-	type timelineRow struct {
-		VisitedAt time.Time `db:"visited_at"`
-		IPHash    string    `db:"ip_hash"`
-	}
-
-	rows, err := applyVisitFilters(db.Table("website_visits"), since, includeBots).
-		Select("visited_at", "ip_hash").
-		OrderBy("visited_at").
-		Get[timelineRow](ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	type bucketAgg struct {
-		visits int64
-		ips    map[string]struct{}
-	}
-
-	buckets := make(map[string]*bucketAgg)
-	layout := "2006-01-02"
-	if hourly {
-		layout = "2006-01-02 15:00"
-	}
-
-	for _, row := range rows {
-		key := row.VisitedAt.UTC().Format(layout)
-		agg, exists := buckets[key]
-		if !exists {
-			agg = &bucketAgg{ips: make(map[string]struct{})}
-			buckets[key] = agg
-		}
-		agg.visits++
-		agg.ips[row.IPHash] = struct{}{}
-	}
-
-	keys := make([]string, 0, len(buckets))
-	for k := range buckets {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	out := make([]TimelinePoint, 0, len(keys))
-	for _, k := range keys {
-		agg := buckets[k]
-		out = append(out, TimelinePoint{
-			Bucket:         k,
-			Visits:         agg.visits,
-			UniqueVisitors: int64(len(agg.ips)),
-		})
-	}
-
-	return out, nil
+	bucketExpr := sqlTimeBucketExpr(ctx, "visited_at", hourly)
+	return applyVisitFilters(db.Table("website_visits"), since, includeBots).
+		SelectRaw(bucketExpr + " as bucket").
+		SelectRaw("count(*) as visits").
+		SelectRaw("count(distinct ip_hash) as unique_visitors").
+		GroupBy("bucket").
+		OrderBy("bucket").
+		Get[TimelinePoint](ctx)
 }
 
 func applyVisitFilters(q *db.Query, since *time.Time, includeBots bool) *db.Query {

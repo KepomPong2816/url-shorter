@@ -2,8 +2,6 @@ package actions
 
 import (
 	"context"
-	"fmt"
-	"sort"
 	"time"
 
 	"go.laravel.com/date"
@@ -14,107 +12,69 @@ import (
 )
 
 func AggregateDailyStats(ctx context.Context, daysBack int) (int, error) {
+	now := date.Now(ctx).UTC()
+	dayExpr := sqlTimeBucketExpr(ctx, "clicked_at", false)
+
 	query := db.Table("link_clicks").
-		Select("link_id", "clicked_at", "ip_hash", "is_bot")
+		Select("link_id").
+		SelectRaw(dayExpr + " as stat_date").
+		SelectRaw("count(*) as total_clicks").
+		SelectRaw("sum(case when is_bot = false then 1 else 0 end) as human_clicks").
+		SelectRaw("sum(case when is_bot = true then 1 else 0 end) as bot_clicks").
+		SelectRaw("count(distinct case when is_bot = false and ip_hash <> '' then ip_hash end) as unique_visitors")
 
 	if daysBack > 0 {
-		now := date.Now(ctx).UTC()
 		since := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -(daysBack - 1))
 		query = query.WhereGe("clicked_at", since)
 	}
 
-	type clickRow struct {
-		LinkID    int64     `db:"link_id"`
-		ClickedAt time.Time `db:"clicked_at"`
-		IPHash    string    `db:"ip_hash"`
-		IsBot     bool      `db:"is_bot"`
+	type aggRow struct {
+		LinkID         int64  `db:"link_id"`
+		StatDate       string `db:"stat_date"`
+		TotalClicks    int64  `db:"total_clicks"`
+		HumanClicks    int64  `db:"human_clicks"`
+		BotClicks      int64  `db:"bot_clicks"`
+		UniqueVisitors int64  `db:"unique_visitors"`
 	}
 
-	rows, err := query.Get[clickRow](ctx)
+	rows, err := query.
+		GroupBy("link_id", "stat_date").
+		OrderBy("stat_date").
+		OrderBy("link_id").
+		Get[aggRow](ctx)
 	if err != nil {
 		return 0, err
 	}
 
-	type bucketKey struct {
-		linkID int64
-		date   string
-	}
-	type bucketAgg struct {
-		total  int64
-		human  int64
-		bot    int64
-		unique map[string]struct{}
+	if len(rows) == 0 {
+		return 0, nil
 	}
 
-	buckets := make(map[bucketKey]*bucketAgg)
-	for _, row := range rows {
-		statDate := row.ClickedAt.UTC().Format("2006-01-02")
-		key := bucketKey{linkID: row.LinkID, date: statDate}
-		agg, exists := buckets[key]
-		if !exists {
-			agg = &bucketAgg{unique: make(map[string]struct{})}
-			buckets[key] = agg
+	const batchSize = 200
+	updateCols := []string{"total_clicks", "human_clicks", "bot_clicks", "unique_visitors", "updated_at"}
+	uniqueCols := []string{"link_id", "stat_date"}
+
+	for start := 0; start < len(rows); start += batchSize {
+		end := min(start+batchSize, len(rows))
+		batch := make([]db.Values, 0, end-start)
+		for _, r := range rows[start:end] {
+			batch = append(batch, db.Values{
+				"link_id":         r.LinkID,
+				"stat_date":       r.StatDate,
+				"total_clicks":    r.TotalClicks,
+				"human_clicks":    r.HumanClicks,
+				"bot_clicks":      r.BotClicks,
+				"unique_visitors": r.UniqueVisitors,
+				"created_at":      now,
+				"updated_at":      now,
+			})
 		}
-
-		agg.total++
-		if row.IsBot {
-			agg.bot++
-		} else {
-			agg.human++
-			if row.IPHash != "" {
-				agg.unique[row.IPHash] = struct{}{}
-			}
+		if _, err := db.Table("link_daily_stats").Upsert(ctx, batch, uniqueCols, updateCols); err != nil {
+			return 0, err
 		}
 	}
 
-	keys := make([]bucketKey, 0, len(buckets))
-	for k := range buckets {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].date != keys[j].date {
-			return keys[i].date < keys[j].date
-		}
-		return keys[i].linkID < keys[j].linkID
-	})
-
-	upserted := 0
-	for _, key := range keys {
-		agg := buckets[key]
-		existing, findErr := model.Query[models.LinkDailyStat]().
-			WhereEq("link_id", key.linkID).
-			WhereEq("stat_date", key.date).
-			First(ctx)
-		if findErr != nil && !db.IsNotFound(findErr) {
-			return upserted, fmt.Errorf("lookup link_daily_stats (%d, %s): %w", key.linkID, key.date, findErr)
-		}
-
-		if db.IsNotFound(findErr) {
-			stat := models.LinkDailyStat{
-				LinkID:         key.linkID,
-				StatDate:       key.date,
-				TotalClicks:    agg.total,
-				HumanClicks:    agg.human,
-				BotClicks:      agg.bot,
-				UniqueVisitors: int64(len(agg.unique)),
-			}
-			if err := model.Create(ctx, &stat); err != nil {
-				return upserted, err
-			}
-		} else {
-			if err := model.Update(ctx, &existing, db.Values{
-				"total_clicks":    agg.total,
-				"human_clicks":    agg.human,
-				"bot_clicks":      agg.bot,
-				"unique_visitors": int64(len(agg.unique)),
-			}); err != nil {
-				return upserted, err
-			}
-		}
-		upserted++
-	}
-
-	return upserted, nil
+	return len(rows), nil
 }
 
 func GetLinkDailyStats(ctx context.Context, linkID int64, limit int) ([]models.LinkDailyStat, error) {

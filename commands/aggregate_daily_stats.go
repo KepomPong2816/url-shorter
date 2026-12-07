@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"errors"
 	"flag"
 
 	"go.laravel.com/console"
@@ -28,6 +29,8 @@ func (a *AggregateDailyStats) Run(ctx context.Context, c *console.Console) error
 	daysBack := a.days
 	if a.all {
 		daysBack = 0
+	} else if daysBack <= 0 {
+		return errors.New("--days must be greater than zero unless --all is specified")
 	}
 
 	count, err := actions.AggregateDailyStats(ctx, daysBack)

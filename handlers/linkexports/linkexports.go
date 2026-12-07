@@ -1,8 +1,8 @@
 package linkexports
 
 import (
-	"bytes"
 	"fmt"
+	"io"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -36,14 +36,11 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	filter := actions.ParseAnalyticsFilter(query.Range, query.From, query.To, query.ExcludeBots)
-
-	var buf bytes.Buffer
-	if err := actions.WriteLinkClicksCSV(r, &buf, link.ID, filter); err != nil {
-		return web.Fail(err)
-	}
-
 	filename := fmt.Sprintf("analytics-%s-%s.csv", link.Slug, date.Now(r).Format("20060102"))
 
-	return web.Attachment(filename, bytes.NewReader(buf.Bytes())).
-		WithHeader("Content-Type", "text/csv; charset=utf-8")
+	return web.Stream(func(w io.Writer) error {
+		return actions.WriteLinkClicksCSV(r, w, link.ID, filter)
+	}).
+		WithHeader("Content-Type", "text/csv; charset=utf-8").
+		WithHeader("Content-Disposition", fmt.Sprintf("attachment; filename=%q", filename))
 }

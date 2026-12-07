@@ -88,10 +88,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("file", err.Error())
 	}
 
+	webhookPayloads := make([]map[string]any, 0, len(summary.CreatedLinks))
 	for _, created := range summary.CreatedLinks {
 		jobs.DispatchMetadataFetchIfNeeded(r, created)
 		view := actions.BuildLinkView(r, created, true)
-		jobs.DispatchWebhooksForUser(r, user.ID, models.WebhookEventLinkCreated, map[string]any{
+		webhookPayloads = append(webhookPayloads, map[string]any{
 			"link_id":      view.ID,
 			"slug":         view.Slug,
 			"short_url":    view.ShortURL,
@@ -99,6 +100,7 @@ func Store(r *web.Request) *web.Response {
 			"max_clicks":   view.MaxClicks,
 		})
 	}
+	jobs.DispatchWebhooksForUserBatch(r, user.ID, models.WebhookEventLinkCreated, webhookPayloads)
 
 	inertia.Flash(r, "bulkSummary", summary)
 	inertia.Flash(r, "toast", fmt.Sprintf("Bulk import finished: %d created, %d skipped.", summary.CreatedCount, summary.FailedCount))

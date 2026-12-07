@@ -3,6 +3,7 @@ package apilinks
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -152,12 +153,11 @@ func Index(r *web.Request) *web.Response {
 		With("campaign", "tags", "custom_domain")
 
 	if q := strings.TrimSpace(filters.Q); q != "" {
-		like := "%" + q + "%"
-		query = query.WhereGroup(func(b *model.Builder[models.Link]) *model.Builder[models.Link] {
-			return b.WhereLike("slug", like, false).
-				OrWhereLike("original_url", like, false).
-				OrWhereLike("title", like, false)
-		})
+		like := "%" + strings.ToLower(actions.EscapeLike(q)) + "%"
+		query = query.WhereRaw(
+			"(lower(slug) like ? escape '!' or lower(original_url) like ? escape '!' or lower(coalesce(title, '')) like ? escape '!')",
+			like, like, like,
+		)
 	}
 
 	if camp := strings.TrimSpace(filters.Campaign); camp != "" {
@@ -253,7 +253,9 @@ func Store(r *web.Request) *web.Response {
 		link = fresh
 	}
 
-	_ = model.Load(r, &link, "campaign", "tags", "custom_domain")
+	if loadErr := model.Load(r, &link, "campaign", "tags", "custom_domain"); loadErr != nil {
+		slog.WarnContext(r, "failed to load link relations", "link_id", link.ID, "error", loadErr)
+	}
 	apiView := buildAPILinkView(r, link)
 
 	jobs.DispatchWebhooksForUser(r, user.ID, models.WebhookEventLinkCreated, map[string]any{
@@ -279,7 +281,9 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	_ = model.Load(r, &link, "campaign", "tags", "custom_domain")
+	if loadErr := model.Load(r, &link, "campaign", "tags", "custom_domain"); loadErr != nil {
+		slog.WarnContext(r, "failed to load link relations", "link_id", link.ID, "error", loadErr)
+	}
 
 	return web.JSON(map[string]any{
 		"data": buildAPILinkView(r, link),
@@ -377,7 +381,9 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
-	_ = model.Load(r, &link, "campaign", "tags", "custom_domain")
+	if loadErr := model.Load(r, &link, "campaign", "tags", "custom_domain"); loadErr != nil {
+		slog.WarnContext(r, "failed to load link relations", "link_id", link.ID, "error", loadErr)
+	}
 
 	return web.JSON(map[string]any{
 		"data": buildAPILinkView(r, link),

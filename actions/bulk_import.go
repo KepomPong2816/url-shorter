@@ -316,11 +316,13 @@ func isBlankRecord(rec []string) bool {
 }
 
 func looksLikeHeader(rec []string) bool {
-	if len(rec) == 0 {
-		return false
+	for _, raw := range rec {
+		col := strings.ToLower(strings.TrimSpace(raw))
+		if slices.Contains([]string{"original_url", "url", "destination_url", "long_url", "slug", "alias", "custom_alias"}, col) {
+			return true
+		}
 	}
-	first := strings.ToLower(strings.TrimSpace(rec[0]))
-	return slices.Contains([]string{"original_url", "url", "destination_url", "long_url"}, first)
+	return false
 }
 
 func buildHeaderIndex(header []string) map[string]int {

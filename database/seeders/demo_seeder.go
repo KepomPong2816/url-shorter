@@ -4,9 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
+	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -17,6 +19,10 @@ import (
 )
 
 func demo(ctx context.Context) error {
+	if cfg := config.From(ctx); cfg != nil && cfg.App.Env == "production" {
+		return errors.New("refusing to run demo seeder in production environment")
+	}
+
 	now := date.Now(ctx)
 
 	user, err := model.Query[models.User]().WhereEq("email", "demo@shortify.test").First(ctx)

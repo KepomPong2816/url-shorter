@@ -92,7 +92,9 @@ func AuthenticateBearerToken(ctx context.Context, authHeader string) (*models.Us
 		return nil, nil
 	}
 
-	_, _ = db.Exec(ctx, "update api_tokens set last_used_at = ?, updated_at = ? where id = ?", now, now, token.ID)
+	if token.LastUsedAt == nil || now.Sub(*token.LastUsedAt) >= time.Minute {
+		_, _ = db.Exec(ctx, "update api_tokens set last_used_at = ?, updated_at = ? where id = ?", now, now, token.ID)
+	}
 
 	return &user, nil
 }

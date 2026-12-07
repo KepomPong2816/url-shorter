@@ -115,3 +115,37 @@ func TestMailtrapReturnsErrorOnAPIFailure(t *testing.T) {
 		t.Fatalf("expected wrapped API failure error, got %v", err)
 	}
 }
+
+func TestMailtrapCategoryConfigOverridesEmailTag(t *testing.T) {
+	var payload map[string]any
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.UnmarshalRead(r.Body, &payload); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"success":true,"message_ids":["msg-456"]}`))
+	}))
+	defer server.Close()
+
+	transport := &mails.Mailtrap{
+		Token:    "secret-api-token",
+		BaseURL:  server.URL,
+		Category: "custom_ops_category",
+	}
+
+	err := transport.Send(context.Background(), &mail.Email{
+		From:    mail.Address{Email: "hello@demomailtrap.co"},
+		To:      []mail.Address{{Email: "user@example.com"}},
+		Subject: "Test Category",
+		Text:    "Hello",
+		Tags:    map[string]string{"category": "email_verification"},
+	})
+	if err != nil {
+		t.Fatalf("expected send to succeed, got %v", err)
+	}
+	if payload["category"] != "custom_ops_category" {
+		t.Fatalf("expected configured category to take precedence, got %v", payload["category"])
+	}
+}
