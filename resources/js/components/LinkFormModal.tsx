@@ -160,7 +160,9 @@ export default function LinkFormModal({
                             onChange={(e) => setData('original_url', e.target.value)}
                             className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                         />
-                        {errors.original_url && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.original_url}</p>}
+                        {errors.original_url && (
+                            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.original_url}</p>
+                        )}
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -179,7 +181,9 @@ export default function LinkFormModal({
                                 onChange={(e) => setData('slug', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.slug && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.slug}</p>}
+                            {errors.slug && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.slug}</p>
+                            )}
                         </div>
 
                         <div>
@@ -200,7 +204,9 @@ export default function LinkFormModal({
                             <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                                 Leave blank to auto-fetch the page title in the background.
                             </p>
-                            {errors.title && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.title}</p>}
+                            {errors.title && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.title}</p>
+                            )}
                         </div>
                     </div>
 
@@ -281,7 +287,9 @@ export default function LinkFormModal({
                                 ))}
                             </select>
                             {errors.custom_domain_id && (
-                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.custom_domain_id}</p>
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                    {errors.custom_domain_id}
+                                </p>
                             )}
                         </div>
                     )}
@@ -301,7 +309,9 @@ export default function LinkFormModal({
                                 onChange={(e) => setData('expires_at', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.expires_at && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.expires_at}</p>}
+                            {errors.expires_at && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.expires_at}</p>
+                            )}
                         </div>
 
                         <div>
@@ -320,7 +330,9 @@ export default function LinkFormModal({
                                 onChange={(e) => setData('max_clicks', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.max_clicks && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.max_clicks}</p>}
+                            {errors.max_clicks && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.max_clicks}</p>
+                            )}
                         </div>
 
                         <div>
@@ -335,13 +347,19 @@ export default function LinkFormModal({
                             <input
                                 id="link-password"
                                 type="password"
-                                placeholder={isEditing && editingLink?.has_password ? 'Leave blank to keep current' : 'Min. 4 characters'}
+                                placeholder={
+                                    isEditing && editingLink?.has_password
+                                        ? 'Leave blank to keep current'
+                                        : 'Min. 4 characters'
+                                }
                                 value={data.password}
                                 disabled={data.remove_password}
                                 onChange={(e) => setData('password', e.target.value)}
                                 className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 disabled:bg-slate-100 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:disabled:bg-slate-800"
                             />
-                            {errors.password && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.password}</p>}
+                            {errors.password && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.password}</p>
+                            )}
                         </div>
                     </div>
 

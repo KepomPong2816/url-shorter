@@ -306,7 +306,9 @@ export default function LinksShow({ link, analytics, targets }: Props) {
                 </div>
 
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">Click Performance Over Time</h2>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Click Performance Over Time
+                    </h2>
                     <ClickTimelineChart points={timeline} />
                 </div>
 
@@ -352,7 +354,9 @@ export default function LinksShow({ link, analytics, targets }: Props) {
                     <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                         <div className="flex items-center gap-2">
                             <Globe className="size-4 text-indigo-600 dark:text-indigo-400" />
-                            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Clicks by Country</h2>
+                            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                                Clicks by Country
+                            </h2>
                         </div>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                             Country distribution resolved from proxy headers or visitor IP geolocation.

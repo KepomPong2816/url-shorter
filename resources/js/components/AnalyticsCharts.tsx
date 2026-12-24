@@ -28,7 +28,8 @@ export function ClickTimelineChart({
 
             <div className="flex h-44 items-end gap-2 overflow-x-auto pt-4">
                 {points.map((point) => {
-                    const totalHeight = point.clicks > 0 ? Math.max(8, Math.round((point.clicks / maxClicks) * 100)) : 4;
+                    const totalHeight =
+                        point.clicks > 0 ? Math.max(8, Math.round((point.clicks / maxClicks) * 100)) : 4;
                     const uniqueHeight =
                         point.unique_visitors > 0
                             ? Math.max(6, Math.round((point.unique_visitors / maxClicks) * 100))

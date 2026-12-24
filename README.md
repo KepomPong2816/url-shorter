@@ -89,3 +89,27 @@ Shortify is a full-stack URL shortener, branded link manager, QR code generator,
 | `go run . system:status` | Verify active cache/queue/session stores and cache roundtrip |
 
 See [docs/production-scalability.md](docs/production-scalability.md) for Redis failover, horizontal workers, custom domain reverse-proxy setup, and Webhook HMAC verification details.
+
+---
+
+## CI/CD & Production Deployment (GitHub Actions)
+
+The repository includes two GitHub Actions workflows:
+
+- **[.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)**:
+  - Runs `ci` on every pull request to `main`, push to `main`, and manual dispatch (`npm ci`, `npm run types:check`, `npm run check`, `npm run build`, `gofmt`, `go vet`, and `go test -count=1 ./...`).
+  - On `main` pushes and manual runs, the isolated `build` job cross-compiles a static `linux/amd64` binary (`CGO_ENABLED=0`), packages `shortify` + `public` into `url-shorter-release.tar.gz`, and uploads it as an artifact (7-day retention).
+  - The `deploy` job deploys to the `production` GitHub Environment using strict SSH host key checking (`agent-shortify`), calls `sudo /usr/local/bin/shortify-ctl deploy`, verifies `https://url-shorter.indratama.xyz/up`, and automatically triggers `shortify-ctl rollback` if the external health check fails.
+- **[.github/workflows/ops.yml](.github/workflows/ops.yml)**:
+  - Manual `workflow_dispatch` operations panel for allowlisted `shortify-ctl` commands (`status`, `rollback`, `restart`, `logs`, `artisan`).
+
+### Required GitHub Environment Secrets (`production`)
+
+Create a GitHub Environment named `production` under **Settings → Environments** and add these secrets:
+
+| Secret | Required | Description |
+| :--- | :--- | :--- |
+| `VPS_HOST` | Yes | Production VPS hostname or IP address |
+| `VPS_PORT` | No | SSH port (defaults to `22`) |
+| `VPS_SSH_KEY` | Yes | Private SSH key authorized for `agent-shortify` |
+| `VPS_KNOWN_HOSTS` | Yes | Verified SSH host key line(s) from `ssh-keyscan -p <port> <host>` |

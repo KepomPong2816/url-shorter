@@ -29,12 +29,14 @@ export default function Inactive({ slug, reason }: Props) {
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                         {isLimitReached ? (
                             <>
-                                The link <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
+                                The link{' '}
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
                                 reached its maximum click limit and is no longer redirecting.
                             </>
                         ) : (
                             <>
-                                The link <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
+                                The link{' '}
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">/{slug}</span> has
                                 been disabled by its owner and is currently unavailable.
                             </>
                         )}

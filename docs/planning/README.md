@@ -1,7 +1,7 @@
 # Dokumentasi Planning — Aplikasi Web URL Shortener
 
 > **Status:** Menunggu Review Planning  
-> **Target Tech Stack:** Go 1.27.4, Laravel for Go (`go.laravel.com v0.1.1`), MySQL 8.x (`go.laravel.com/db/mysql`), Inertia v3 (`@inertiajs/react`), React 19, TypeScript 5.9, Tailwind CSS v4, Vite Plus
+> **Target Tech Stack:** Go 1.27.4, Laravel for Go (`go.laravel.com v0.3.0`), MySQL 8.x (`go.laravel.com/db/mysql`), Inertia v3 (`@inertiajs/react`), React 19, TypeScript 5.9, Tailwind CSS v4, Vite Plus
 
 ---
 
@@ -36,7 +36,7 @@ Aplikasi menggunakan model akses **Hybrid** agar pengguna baru dapat langsung me
 | Lapisan | Teknologi & Paket | Catatan Konfigurasi |
 | --- | --- | --- |
 | **Bahasa & Runtime** | Go `1.27.4` (`go 1.27` di `go.mod`) | Terpasang pada target pengembangan Windows/Linux |
-| **Framework Backend** | Laravel for Go (`go.laravel.com v0.1.1`) | Konvensi `AGENTS.md`, `bootstrap/app.go`, `routes/`, `handlers/`, `models/`, `actions/` |
+| **Framework Backend** | Laravel for Go (`go.laravel.com v0.3.0`) | Konvensi `AGENTS.md`, `bootstrap/app.go`, `routes/`, `handlers/`, `models/`, `actions/` |
 | **Database Utama** | MySQL 8.x (`go.laravel.com/db/mysql`) | Menggantikan starter `postgres.Driver`; engine `InnoDB`, charset `utf8mb4` |
 | **Cache & Rate Limiting** | `go.laravel.com/cache` & `go.laravel.com/rate` | Store `database` (default) atau `redis` untuk hot-path redirect & throttling |
 | **Antrean (*Queue*)** | `go.laravel.com/queue` | Store `database` atau `redis` untuk pencatatan klik (`jobs.RecordClick`) secara asinkron |

@@ -90,7 +90,9 @@ export default function BulkImport({ campaigns, tags }: Props) {
                                     </p>
                                 )}
                             </div>
-                            {errors.file && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.file}</p>}
+                            {errors.file && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.file}</p>
+                            )}
                         </div>
 
                         <div>
@@ -157,7 +159,11 @@ export default function BulkImport({ campaigns, tags }: Props) {
                             />
                             {tags.length > 0 && (
                                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                    Existing tags: {tags.slice(0, 6).map((t) => `#${t.name}`).join(' ')}
+                                    Existing tags:{' '}
+                                    {tags
+                                        .slice(0, 6)
+                                        .map((t) => `#${t.name}`)
+                                        .join(' ')}
                                 </p>
                             )}
                         </div>

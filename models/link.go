@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/auth"
@@ -46,19 +47,19 @@ func (l Link) HasPassword() bool {
 }
 
 func ViewLink(link *Link) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		return ownsLink(user, link)
 	}
 }
 
 func UpdateLink(link *Link) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		return ownsLink(user, link)
 	}
 }
 
 func DeleteLink(link *Link) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		return ownsLink(user, link)
 	}
 }

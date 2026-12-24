@@ -136,7 +136,9 @@ export default function TokensIndex({ tokens }: Props) {
                                             </code>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                                            <span>Created {new Date(token.created_at).toLocaleDateString('en-US')}</span>
+                                            <span>
+                                                Created {new Date(token.created_at).toLocaleDateString('en-US')}
+                                            </span>
                                             <span>
                                                 Last used:{' '}
                                                 {token.last_used_at
@@ -175,7 +177,7 @@ export default function TokensIndex({ tokens }: Props) {
 
                     <div className="mt-4 space-y-3 text-xs">
                         <pre className="overflow-x-auto rounded-xl bg-slate-900 p-4 text-slate-100 dark:bg-slate-950">
-{`# Create a short link
+                            {`# Create a short link
 curl -X POST ${baseUrl}/api/v1/links \\
   -H "Authorization: Bearer YOUR_API_TOKEN" \\
   -H "Content-Type: application/json" \\

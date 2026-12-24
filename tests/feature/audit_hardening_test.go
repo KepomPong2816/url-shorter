@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -196,5 +197,100 @@ func TestDashboardExcludesExhaustedLinksAndHidesGlobalVisitsFromRegularUsers(t *
 		AssertInertia("Dashboard/Index")
 	if strings.Contains(adminRes.Body, `"visitOverview":null`) {
 		t.Fatalf("expected non-null visitOverview for admin user")
+	}
+}
+
+func TestFrameworkV030AuthenticatableAndCSRFBehavior(t *testing.T) {
+	now := time.Now().UTC()
+	rem := "remember-token-xyz"
+	verifiedUser := models.User{
+		ID:              42,
+		Email:           "v030@example.com",
+		Password:        "hashed-pw",
+		RememberToken:   &rem,
+		EmailVerifiedAt: &now,
+	}
+	if verifiedUser.AuthIdentifier() != "42" || verifiedUser.AuthPassword() != "hashed-pw" || verifiedUser.AuthRememberToken() != "remember-token-xyz" {
+		t.Fatalf("unexpected Authenticatable values: %q %q %q", verifiedUser.AuthIdentifier(), verifiedUser.AuthPassword(), verifiedUser.AuthRememberToken())
+	}
+	if !verifiedUser.HasVerifiedEmail() || verifiedUser.EmailForVerification() != "v030@example.com" {
+		t.Fatalf("unexpected MustVerifyEmail values on verified user")
+	}
+
+	unverifiedUser := models.User{ID: 7, Email: "pending@example.com"}
+	if unverifiedUser.AuthRememberToken() != "" || unverifiedUser.HasVerifiedEmail() {
+		t.Fatalf("unexpected nil-token or unverified values")
+	}
+
+	client := tests.New(t)
+	// Non-Inertia CSRF mismatch returns 403 + X-CSRF-Error: token-mismatch
+	client.WithHeader("Sec-Fetch-Site", "cross-site").
+		WithHeader("X-CSRF-TOKEN", "mismatched-token").
+		Post("/shorten", url.Values{"original_url": {"https://example.com/csrf-check"}}).
+		AssertForbidden().
+		AssertHeader("X-CSRF-Error", "token-mismatch")
+
+	// Inertia CSRF mismatch returns 303 See Other back with status flash via bootstrap.renderError
+	client.From("/links").
+		WithoutRedirects().
+		WithHeader("Sec-Fetch-Site", "cross-site").
+		WithHeader("X-Inertia", "true").
+		WithHeader("X-CSRF-TOKEN", "mismatched-token").
+		Post("/shorten", url.Values{"original_url": {"https://example.com/csrf-check"}}).
+		AssertStatus(http.StatusSeeOther).
+		AssertRedirect("/links").
+		AssertSessionHas("status", "The page expired. Please try again.")
+
+	// Non-CSRF 403 (authorization denial) on Inertia request stays 403 without redirecting
+	regularUser := client.Create(factories.User)
+	dash := client.ActingAs(&regularUser).Get("/dashboard").AssertOK()
+	inertiaVersion := ""
+	if _, after, ok := strings.Cut(dash.Body, `"version":"`); ok {
+		if ver, _, ok := strings.Cut(after, `"`); ok {
+			inertiaVersion = ver
+		}
+	}
+	if inertiaVersion == "" {
+		t.Fatalf("expected Inertia asset version in dashboard response")
+	}
+
+	client.ActingAs(&regularUser).
+		WithoutRedirects().
+		WithHeader("X-Inertia", "true").
+		WithHeader("X-Inertia-Version", inertiaVersion).
+		Get("/visitors").
+		AssertForbidden().
+		AssertHeaderMissing("X-CSRF-Error")
+}
+
+func TestTrustedProxiesHonorsForwardedHeadersWhenConfigured(t *testing.T) {
+	trustedClient := tests.New(t, laraveltest.Env(map[string]string{
+		"TRUSTED_PROXIES": "*",
+	}))
+	trustedRes := trustedClient.
+		WithHeader("X-Forwarded-Proto", "https").
+		WithHeader("X-Forwarded-For", "203.0.113.42").
+		Get("/").
+		AssertOK()
+	if !trustedRes.Request.IsSecure() {
+		t.Fatalf("expected request to be detected as HTTPS when TRUSTED_PROXIES=*")
+	}
+	if got := trustedRes.Request.IP(); got != "203.0.113.42" {
+		t.Fatalf("expected forwarded client IP 203.0.113.42, got %q", got)
+	}
+
+	untrustedClient := tests.New(t, laraveltest.Env(map[string]string{
+		"TRUSTED_PROXIES": "",
+	}))
+	untrustedRes := untrustedClient.
+		WithHeader("X-Forwarded-Proto", "https").
+		WithHeader("X-Forwarded-For", "203.0.113.42").
+		Get("/").
+		AssertOK()
+	if untrustedRes.Request.IsSecure() {
+		t.Fatalf("expected X-Forwarded-Proto to be ignored when TRUSTED_PROXIES is empty")
+	}
+	if got := untrustedRes.Request.IP(); got == "203.0.113.42" {
+		t.Fatalf("expected X-Forwarded-For to be ignored when TRUSTED_PROXIES is empty, got %q", got)
 	}
 }

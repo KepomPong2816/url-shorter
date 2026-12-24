@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/auth"
@@ -21,7 +22,7 @@ type Tag struct {
 }
 
 func ManageTag(tag *Tag) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		if user == nil || tag.UserID != user.ID {
 			return auth.DenyAsNotFound()
 		}

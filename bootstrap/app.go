@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"errors"
+	"net/http"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -10,6 +12,7 @@ import (
 	"go.laravel.com/db/mysql"
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
+	"go.laravel.com/middleware"
 	"go.laravel.com/web"
 
 	"app/commands"
@@ -27,7 +30,12 @@ import (
 )
 
 func Options() laravel.Options {
+	var trustedProxies []string
+
 	return laravel.Options{
+		Configure: func(_ *config.Config, env *config.Env) {
+			trustedProxies = parseTrustedProxies(env.String("TRUSTED_PROXIES", ""))
+		},
 		Routes: laravel.Routes{
 			Web:       routes.Web,
 			API:       routes.API,
@@ -36,6 +44,10 @@ func Options() laravel.Options {
 			Health:    "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			if len(trustedProxies) > 0 {
+				m.Proxies = trustedProxies
+			}
+
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(appmw.TrackVisit{})
 
@@ -46,6 +58,9 @@ func Options() laravel.Options {
 			})
 		},
 		Views: resources.Views,
+		Errors: web.Errors{
+			Render: renderError,
+		},
 
 		Drivers:    []db.Driver{mysql.Driver, sqlite.Driver},
 		Migrations: migrations.All,
@@ -83,4 +98,26 @@ func share(r *web.Request) (inertia.Props, error) {
 			"user": models.CurrentUser(r),
 		},
 	}, nil
+}
+
+func renderError(r *web.Request, err error) *web.Response {
+	if errors.Is(err, middleware.ErrCSRFTokenMismatch) && r.Header.Get("X-Inertia") != "" {
+		return web.Back().
+			WithStatus(http.StatusSeeOther).
+			With("status", "The page expired. Please try again.")
+	}
+
+	return nil
+}
+
+func parseTrustedProxies(raw string) []string {
+	parts := strings.Split(raw, ",")
+	proxies := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			proxies = append(proxies, trimmed)
+		}
+	}
+
+	return proxies
 }

@@ -80,7 +80,10 @@ export default function Login() {
 
                     <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
                         Don&apos;t have an account?{' '}
-                        <Link href="/register" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                        <Link
+                            href="/register"
+                            className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                        >
                             Sign up free
                         </Link>
                     </p>

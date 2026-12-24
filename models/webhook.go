@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -75,7 +76,7 @@ func (w Webhook) SubscribesTo(event string) bool {
 }
 
 func ManageWebhook(webhook *Webhook) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		if user == nil || webhook.UserID != user.ID {
 			return auth.DenyAsNotFound()
 		}

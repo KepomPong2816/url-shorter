@@ -27,7 +27,9 @@ export default function DomainsIndex({ domains, cnameTarget }: Props) {
     }
 
     function handleDelete(domain: CustomDomainItem) {
-        if (!window.confirm(`Remove custom domain ${domain.domain}? Existing links will revert to the default domain.`)) {
+        if (
+            !window.confirm(`Remove custom domain ${domain.domain}? Existing links will revert to the default domain.`)
+        ) {
             return;
         }
         router.delete(`/settings/domains/${domain.id}`, { preserveScroll: true });
@@ -114,7 +116,9 @@ export default function DomainsIndex({ domains, cnameTarget }: Props) {
                                             )}
                                         </div>
                                         {item.last_error && (
-                                            <p className="text-xs text-rose-600 dark:text-rose-400">{item.last_error}</p>
+                                            <p className="text-xs text-rose-600 dark:text-rose-400">
+                                                {item.last_error}
+                                            </p>
                                         )}
                                     </div>
 
@@ -145,7 +149,10 @@ export default function DomainsIndex({ domains, cnameTarget }: Props) {
                                             Option A: CNAME Record
                                         </p>
                                         <p className="text-slate-500 dark:text-slate-400">
-                                            Host: <code className="font-mono text-slate-800 dark:text-slate-200">{item.domain}</code>
+                                            Host:{' '}
+                                            <code className="font-mono text-slate-800 dark:text-slate-200">
+                                                {item.domain}
+                                            </code>
                                         </p>
                                         <div className="flex items-center gap-2">
                                             <code className="truncate rounded bg-white px-2 py-1 font-mono text-[11px] text-slate-700 dark:bg-slate-900 dark:text-slate-300">

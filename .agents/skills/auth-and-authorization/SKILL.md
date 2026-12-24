@@ -9,7 +9,7 @@ Consult the installed framework docs (locate via `.agents/skills/writing-laravel
 
 ## Authentication
 
-- Your user model in `models/user.go` provides `ID`, `Password`, and `RememberToken`. Always keep `json:"-"` on `Password` and `RememberToken` (and any other secret fields) so they never leak into Inertia props or JSON responses.
+- Your user model in `models/user.go` implements `auth.Authenticatable` (`AuthIdentifier`, `AuthPassword`, `AuthRememberToken`) and, when email verification is used, `auth.MustVerifyEmail` (`HasVerifiedEmail`, `EmailForVerification`) with value receivers. Always keep `json:"-"` on `Password` and `RememberToken` (and any other secret fields) so they never leak into Inertia props or JSON responses.
 - `auth.Session[models.User]{}` is appended to `m.Web` in `bootstrap/app.go`. Register one session middleware for one `User` type, and represent roles (like admin) on `User` and check them in policies rather than adding extra guards.
 - Retrieve the signed-in user with `models.CurrentUser(r)` (which returns `nil` for guests). Protect route groups with auth middleware—don't hand-roll session checks inside handlers.
 - Name core auth routes (such as `.Name("login")`) so guest redirects, password resets, and email verification links resolve to the right URLs.
@@ -25,13 +25,13 @@ Consult the installed framework docs (locate via `.agents/skills/writing-laravel
 ```go
 // models/post.go (below the Post struct)
 func UpdatePost(post *Post) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		return auth.Allow(user.ID == post.UserID)
 	}
 }
 
 func DeletePost(post *Post) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		return auth.Allow(user.ID == post.UserID)
 	}
 }

@@ -1,0 +1,149 @@
+name: VPS Operations
+
+on:
+    workflow_dispatch:
+        inputs:
+            action:
+                description: Allowed shortify-ctl operation
+                type: choice
+                required: true
+                default: status
+                options:
+                    - status
+                    - rollback
+                    - restart
+                    - logs
+                    - artisan
+            service:
+                description: Service target (used for restart and logs)
+                type: choice
+                required: false
+                default: all
+                options:
+                    - all
+                    - web
+                    - queue
+                    - schedule
+            lines:
+                description: Number of log lines (1-200, used for logs)
+                type: string
+                required: false
+                default: '50'
+            artisan_command:
+                description: Artisan command (used for artisan action)
+                type: choice
+                required: false
+                default: system-status
+                options:
+                    - system-status
+                    - migrate-status
+                    - queue-failed
+                    - route-list
+                    - schedule-list
+                    - cache-clear
+                    - analytics-aggregate
+
+permissions:
+    contents: read
+
+jobs:
+    ops:
+        name: Run shortify-ctl (${{ inputs.action }})
+        runs-on: ubuntu-latest
+        environment:
+            name: production
+            url: https://url-shorter.indratama.xyz
+        concurrency:
+            group: deploy-production
+            cancel-in-progress: false
+        env:
+            VPS_USER: agent-shortify
+            VPS_HOST: ${{ secrets.VPS_HOST }}
+            VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+            VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+            VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+            HEALTH_URL: https://url-shorter.indratama.xyz/up
+            KEY_PATH: ${{ runner.temp }}/ops_deploy_key
+            KNOWN_HOSTS_PATH: ${{ runner.temp }}/ops_known_hosts
+            OPS_ACTION: ${{ inputs.action }}
+            OPS_SERVICE: ${{ inputs.service }}
+            OPS_LINES: ${{ inputs.lines }}
+            OPS_ARTISAN: ${{ inputs.artisan_command }}
+        steps:
+            - name: Validate secrets and inputs
+              run: |
+                  missing=0
+                  for var in VPS_HOST VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+                    if [ -z "${!var}" ]; then
+                      echo "::error::Missing required secret: $var in GitHub Environment 'production'"
+                      missing=1
+                    fi
+                  done
+                  if ! [[ "$VPS_PORT" =~ ^[0-9]+$ ]] || [ "$VPS_PORT" -lt 1 ] || [ "$VPS_PORT" -gt 65535 ]; then
+                    echo "::error::Invalid VPS_PORT value"
+                    missing=1
+                  fi
+                  case "$OPS_ACTION" in
+                    status|rollback|restart|logs|artisan) ;;
+                    *) echo "::error::Invalid action: $OPS_ACTION"; missing=1 ;;
+                  esac
+                  case "$OPS_SERVICE" in
+                    all|web|queue|schedule) ;;
+                    *) echo "::error::Invalid service: $OPS_SERVICE"; missing=1 ;;
+                  esac
+                  if ! [[ "$OPS_LINES" =~ ^[0-9]+$ ]] || [ "$OPS_LINES" -lt 1 ] || [ "$OPS_LINES" -gt 200 ]; then
+                    echo "::error::lines must be an integer between 1 and 200"
+                    missing=1
+                  fi
+                  case "$OPS_ARTISAN" in
+                    system-status|migrate-status|queue-failed|route-list|schedule-list|cache-clear|analytics-aggregate) ;;
+                    *) echo "::error::Invalid artisan command: $OPS_ARTISAN"; missing=1 ;;
+                  esac
+                  exit "$missing"
+
+            - name: Configure SSH client
+              run: |
+                  install -m 600 /dev/null "$KEY_PATH"
+                  printf '%s\n' "$VPS_SSH_KEY" > "$KEY_PATH"
+                  install -m 644 /dev/null "$KNOWN_HOSTS_PATH"
+                  printf '%s\n' "$VPS_KNOWN_HOSTS" > "$KNOWN_HOSTS_PATH"
+
+            - name: Execute allowlisted shortify-ctl command
+              run: |
+                  case "$OPS_ACTION" in
+                    status)
+                      REMOTE_CMD="sudo /usr/local/bin/shortify-ctl status"
+                      ;;
+                    rollback)
+                      REMOTE_CMD="sudo /usr/local/bin/shortify-ctl rollback"
+                      ;;
+                    restart)
+                      REMOTE_CMD="sudo /usr/local/bin/shortify-ctl restart ${OPS_SERVICE}"
+                      ;;
+                    logs)
+                      REMOTE_CMD="sudo /usr/local/bin/shortify-ctl logs ${OPS_SERVICE} ${OPS_LINES}"
+                      ;;
+                    artisan)
+                      REMOTE_CMD="sudo /usr/local/bin/shortify-ctl artisan ${OPS_ARTISAN}"
+                      ;;
+                  esac
+
+                  echo "Running: $REMOTE_CMD"
+                  ssh -i "$KEY_PATH" \
+                    -p "$VPS_PORT" \
+                    -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    "${VPS_USER}@${VPS_HOST}" \
+                    "$REMOTE_CMD"
+
+            - name: Verify health check after rollback or restart
+              if: inputs.action == 'rollback' || inputs.action == 'restart'
+              run: |
+                  curl -fsS --retry 5 --retry-delay 3 --max-time 10 "$HEALTH_URL"
+                  echo ""
+                  echo "Health check passed: $HEALTH_URL"
+
+            - name: Clean up temporary SSH credentials
+              if: always()
+              run: rm -f "$KEY_PATH" "$KNOWN_HOSTS_PATH"

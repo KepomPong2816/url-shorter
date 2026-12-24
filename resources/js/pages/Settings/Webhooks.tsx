@@ -66,7 +66,8 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Webhooks</h1>
                     <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Receive real-time HMAC-SHA256 signed JSON notifications when links are created, clicked, or reach their click limit.
+                        Receive real-time HMAC-SHA256 signed JSON notifications when links are created, clicked, or
+                        reach their click limit.
                     </p>
                 </div>
 
@@ -100,7 +101,9 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                                 onChange={(e) => setData('name', e.target.value)}
                                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.name && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.name}</p>}
+                            {errors.name && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.name}</p>
+                            )}
                         </div>
 
                         <div>
@@ -115,7 +118,9 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                                 onChange={(e) => setData('url', e.target.value)}
                                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.url && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.url}</p>}
+                            {errors.url && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.url}</p>
+                            )}
                         </div>
 
                         <div>
@@ -129,7 +134,9 @@ export default function WebhooksIndex({ webhooks, deliveries, availableEvents }:
                                 onChange={(e) => setData('secret', e.target.value)}
                                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
-                            {errors.secret && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.secret}</p>}
+                            {errors.secret && (
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.secret}</p>
+                            )}
                         </div>
                     </div>
 

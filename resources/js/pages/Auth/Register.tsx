@@ -110,7 +110,10 @@ export default function Register() {
 
                     <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
                         Already have an account?{' '}
-                        <Link href="/login" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                        <Link
+                            href="/login"
+                            className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                        >
                             Sign in here
                         </Link>
                     </p>

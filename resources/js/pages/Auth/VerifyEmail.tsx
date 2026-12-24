@@ -50,7 +50,9 @@ export default function VerifyEmail({ email }: VerifyEmailProps) {
                                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
                                 >
                                     <Send className="size-4" />
-                                    <span>{processing ? 'Sending verification email...' : 'Resend Verification Email'}</span>
+                                    <span>
+                                        {processing ? 'Sending verification email...' : 'Resend Verification Email'}
+                                    </span>
                                 </button>
                             )}
                         </Form>

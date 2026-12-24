@@ -15,9 +15,7 @@ export default function Unlock({ slug, title }: Props) {
                     <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400">
                         <Lock className="size-6" />
                     </div>
-                    <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
-                        Password-Protected Link
-                    </h1>
+                    <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">Password-Protected Link</h1>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                         Enter the password to access{' '}
                         <span className="font-semibold text-slate-700 dark:text-slate-200">/{slug}</span>

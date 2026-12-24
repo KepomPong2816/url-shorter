@@ -64,11 +64,7 @@ export default function LinkResultCard({ link }: LinkResultCardProps) {
                 </div>
             </div>
 
-            <div
-                className={`mt-4 grid gap-5 ${
-                    activeMode === 'both' ? 'md:grid-cols-[1fr_auto]' : 'grid-cols-1'
-                }`}
-            >
+            <div className={`mt-4 grid gap-5 ${activeMode === 'both' ? 'md:grid-cols-[1fr_auto]' : 'grid-cols-1'}`}>
                 {activeMode !== 'qr' && (
                     <div className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
                         <div>

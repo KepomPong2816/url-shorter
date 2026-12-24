@@ -57,11 +57,7 @@ export default function LinksIndex({ links, filters, campaigns, tags, domains }:
     }
 
     function handleToggleStatus(link: LinkItem) {
-        router.patch(
-            `/links/${link.id}/status`,
-            { is_active: !link.is_active },
-            { preserveScroll: true },
-        );
+        router.patch(`/links/${link.id}/status`, { is_active: !link.is_active }, { preserveScroll: true });
     }
 
     function handleDelete(link: LinkItem) {

@@ -1,0 +1,217 @@
+name: CI/CD
+
+on:
+    pull_request:
+        branches: [main]
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    ci:
+        name: CI Checks
+        runs-on: ubuntu-latest
+        concurrency:
+            group: ci-${{ github.workflow }}-${{ github.ref }}
+            cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+                  cache: npm
+
+            - name: Setup Go
+              uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+                  check-latest: true
+
+            - name: Install frontend dependencies
+              run: npm ci
+
+            - name: Typecheck frontend
+              run: npm run types:check
+
+            - name: Check frontend formatting and lint
+              run: npm run check
+
+            - name: Build frontend assets
+              run: npm run build
+
+            - name: Check Go formatting
+              run: |
+                  UNFORMATTED="$(gofmt -l .)"
+                  if [ -n "$UNFORMATTED" ]; then
+                    echo "Unformatted Go files:"
+                    echo "$UNFORMATTED"
+                    exit 1
+                  fi
+
+            - name: Vet Go code
+              run: go vet ./...
+
+            - name: Run Go tests
+              run: go test -count=1 ./...
+
+    build:
+        name: Build Release Artifact
+        needs: ci
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+                  cache: npm
+
+            - name: Setup Go
+              uses: actions/setup-go@v5
+              with:
+                  go-version-file: go.mod
+                  check-latest: true
+
+            - name: Build frontend production assets
+              run: npm ci && npm run build
+
+            - name: Cross-compile static linux/amd64 binary
+              env:
+                  CGO_ENABLED: '0'
+                  GOOS: linux
+                  GOARCH: amd64
+              run: go build -trimpath -ldflags="-s -w" -o shortify .
+
+            - name: Package release tarball
+              run: |
+                  tar -czf url-shorter-release.tar.gz shortify public
+                  tar -tzf url-shorter-release.tar.gz | head -n 20
+
+            - name: Upload release artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: url-shorter-release
+                  path: url-shorter-release.tar.gz
+                  retention-days: 7
+                  if-no-files-found: error
+
+    deploy:
+        name: Deploy to Production VPS
+        needs: build
+        runs-on: ubuntu-latest
+        environment:
+            name: production
+            url: https://url-shorter.indratama.xyz
+        concurrency:
+            group: deploy-production
+            cancel-in-progress: false
+        env:
+            VPS_USER: agent-shortify
+            VPS_HOST: ${{ secrets.VPS_HOST }}
+            VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+            VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+            VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+            HEALTH_URL: https://url-shorter.indratama.xyz/up
+            KEY_PATH: ${{ runner.temp }}/deploy_key
+            KNOWN_HOSTS_PATH: ${{ runner.temp }}/known_hosts
+        steps:
+            - name: Download release artifact
+              uses: actions/download-artifact@v4
+              with:
+                  name: url-shorter-release
+
+            - name: Validate SSH configuration
+              run: |
+                  missing=0
+                  for var in VPS_HOST VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+                    if [ -z "${!var}" ]; then
+                      echo "::error::Missing required secret: $var in GitHub Environment 'production'"
+                      missing=1
+                    fi
+                  done
+                  if ! [[ "$VPS_PORT" =~ ^[0-9]+$ ]] || [ "$VPS_PORT" -lt 1 ] || [ "$VPS_PORT" -gt 65535 ]; then
+                    echo "::error::Invalid VPS_PORT value"
+                    missing=1
+                  fi
+                  exit "$missing"
+
+            - name: Configure SSH client
+              run: |
+                  install -m 600 /dev/null "$KEY_PATH"
+                  printf '%s\n' "$VPS_SSH_KEY" > "$KEY_PATH"
+                  install -m 644 /dev/null "$KNOWN_HOSTS_PATH"
+                  printf '%s\n' "$VPS_KNOWN_HOSTS" > "$KNOWN_HOSTS_PATH"
+
+            - name: Upload release tarball to VPS
+              run: |
+                  scp -i "$KEY_PATH" \
+                    -P "$VPS_PORT" \
+                    -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    url-shorter-release.tar.gz \
+                    "${VPS_USER}@${VPS_HOST}:/home/agent-shortify/url-shorter-release.tar.gz"
+
+            - name: Execute atomic deploy on VPS
+              run: |
+                  ssh -i "$KEY_PATH" \
+                    -p "$VPS_PORT" \
+                    -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    "${VPS_USER}@${VPS_HOST}" \
+                    "sudo /usr/local/bin/shortify-ctl deploy"
+
+            - name: Verify external HTTPS health check (with auto-rollback)
+              run: |
+                  if curl -fsS --retry 5 --retry-delay 3 --max-time 10 "$HEALTH_URL"; then
+                    echo ""
+                    echo "Health check passed: $HEALTH_URL"
+                    exit 0
+                  fi
+
+                  echo "::error::External health check failed after deploy. Dumping logs and rolling back."
+                  ssh -i "$KEY_PATH" \
+                    -p "$VPS_PORT" \
+                    -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    "${VPS_USER}@${VPS_HOST}" \
+                    "sudo /usr/local/bin/shortify-ctl logs all 50" || true
+
+                  ssh -i "$KEY_PATH" \
+                    -p "$VPS_PORT" \
+                    -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    "${VPS_USER}@${VPS_HOST}" \
+                    "sudo /usr/local/bin/shortify-ctl rollback"
+
+                  curl -fsS --retry 3 --retry-delay 3 --max-time 10 "$HEALTH_URL" || true
+                  exit 1
+
+            - name: Collect diagnostics on failure
+              if: failure()
+              run: |
+                  if [ -f "$KEY_PATH" ] && [ -f "$KNOWN_HOSTS_PATH" ]; then
+                    ssh -i "$KEY_PATH" \
+                      -p "$VPS_PORT" \
+                      -o BatchMode=yes \
+                      -o StrictHostKeyChecking=yes \
+                      -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                      "${VPS_USER}@${VPS_HOST}" \
+                      "sudo /usr/local/bin/shortify-ctl status && sudo /usr/local/bin/shortify-ctl logs all 50" || true
+                  fi
+
+            - name: Clean up temporary SSH credentials
+              if: always()
+              run: rm -f "$KEY_PATH" "$KNOWN_HOSTS_PATH"

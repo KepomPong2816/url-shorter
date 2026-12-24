@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/auth"
@@ -25,7 +26,7 @@ func (t APIToken) IsExpired(now time.Time) bool {
 }
 
 func DeleteAPIToken(token *APIToken) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		if user == nil || token.UserID != user.ID {
 			return auth.DenyAsNotFound()
 		}

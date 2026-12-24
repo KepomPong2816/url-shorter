@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/auth"
@@ -33,7 +34,7 @@ func (d CustomDomain) IsVerified() bool {
 }
 
 func ManageCustomDomain(domain *CustomDomain) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		if user == nil || domain.UserID != user.ID {
 			return auth.DenyAsNotFound()
 		}

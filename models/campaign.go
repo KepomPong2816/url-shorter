@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"time"
 
 	"go.laravel.com/auth"
@@ -22,7 +23,7 @@ type Campaign struct {
 }
 
 func ManageCampaign(campaign *Campaign) auth.Ability[User] {
-	return func(user *User) error {
+	return func(_ context.Context, user *User) error {
 		if user == nil || campaign.UserID != user.ID {
 			return auth.DenyAsNotFound()
 		}
