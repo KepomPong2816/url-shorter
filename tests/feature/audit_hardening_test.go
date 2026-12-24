@@ -264,6 +264,62 @@ func TestFrameworkV030AuthenticatableAndCSRFBehavior(t *testing.T) {
 }
 
 func TestTrustedProxiesHonorsForwardedHeadersWhenConfigured(t *testing.T) {
+	defaultClient := tests.New(t)
+	queuetest.New(defaultClient)
+
+	loopbackRes := defaultClient.
+		WithIP("127.0.0.1").
+		WithHeader("Host", "url-shorter.indratama.xyz").
+		WithHeader("X-Forwarded-Proto", "https").
+		WithHeader("X-Forwarded-For", "203.0.113.42").
+		Get("/").
+		AssertOK()
+	if !loopbackRes.Request.IsSecure() {
+		t.Fatalf("expected loopback reverse-proxy request to be detected as HTTPS by default")
+	}
+	if got := loopbackRes.Request.IP(); got != "203.0.113.42" {
+		t.Fatalf("expected forwarded client IP 203.0.113.42 from loopback proxy, got %q", got)
+	}
+
+	defaultClient.
+		WithoutRedirects().
+		WithIP("127.0.0.1").
+		WithHeader("X-Forwarded-Host", "url-shorter.indratama.xyz").
+		WithHeader("X-Forwarded-Proto", "https").
+		WithHeader("X-Forwarded-For", "203.0.113.42").
+		Post("/shorten", url.Values{"original_url": {"https://example.com/proxy-https"}}).
+		AssertFound().
+		AssertRedirect("https://url-shorter.indratama.xyz")
+
+	remotePeerRes := defaultClient.
+		WithIP("198.51.100.10").
+		WithHeader("X-Forwarded-Proto", "https").
+		WithHeader("X-Forwarded-For", "203.0.113.42").
+		Get("/").
+		AssertOK()
+	if remotePeerRes.Request.IsSecure() {
+		t.Fatalf("expected X-Forwarded-Proto to be ignored from non-loopback peer by default")
+	}
+	if got := remotePeerRes.Request.IP(); got == "203.0.113.42" {
+		t.Fatalf("expected X-Forwarded-For to be ignored from non-loopback peer by default, got %q", got)
+	}
+
+	disabledClient := tests.New(t, laraveltest.Env(map[string]string{
+		"TRUSTED_PROXIES": "none",
+	}))
+	disabledRes := disabledClient.
+		WithIP("127.0.0.1").
+		WithHeader("X-Forwarded-Proto", "https").
+		WithHeader("X-Forwarded-For", "203.0.113.42").
+		Get("/").
+		AssertOK()
+	if disabledRes.Request.IsSecure() {
+		t.Fatalf("expected X-Forwarded-Proto to be ignored when TRUSTED_PROXIES=none")
+	}
+	if got := disabledRes.Request.IP(); got == "203.0.113.42" {
+		t.Fatalf("expected X-Forwarded-For to be ignored when TRUSTED_PROXIES=none, got %q", got)
+	}
+
 	trustedClient := tests.New(t, laraveltest.Env(map[string]string{
 		"TRUSTED_PROXIES": "*",
 	}))
@@ -277,20 +333,5 @@ func TestTrustedProxiesHonorsForwardedHeadersWhenConfigured(t *testing.T) {
 	}
 	if got := trustedRes.Request.IP(); got != "203.0.113.42" {
 		t.Fatalf("expected forwarded client IP 203.0.113.42, got %q", got)
-	}
-
-	untrustedClient := tests.New(t, laraveltest.Env(map[string]string{
-		"TRUSTED_PROXIES": "",
-	}))
-	untrustedRes := untrustedClient.
-		WithHeader("X-Forwarded-Proto", "https").
-		WithHeader("X-Forwarded-For", "203.0.113.42").
-		Get("/").
-		AssertOK()
-	if untrustedRes.Request.IsSecure() {
-		t.Fatalf("expected X-Forwarded-Proto to be ignored when TRUSTED_PROXIES is empty")
-	}
-	if got := untrustedRes.Request.IP(); got == "203.0.113.42" {
-		t.Fatalf("expected X-Forwarded-For to be ignored when TRUSTED_PROXIES is empty, got %q", got)
 	}
 }

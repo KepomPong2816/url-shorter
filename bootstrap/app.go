@@ -34,7 +34,7 @@ func Options() laravel.Options {
 
 	return laravel.Options{
 		Configure: func(_ *config.Config, env *config.Env) {
-			trustedProxies = parseTrustedProxies(env.String("TRUSTED_PROXIES", ""))
+			trustedProxies = parseTrustedProxies(env.String("TRUSTED_PROXIES", "127.0.0.1,::1"))
 		},
 		Routes: laravel.Routes{
 			Web:       routes.Web,
@@ -111,6 +111,10 @@ func renderError(r *web.Request, err error) *web.Response {
 }
 
 func parseTrustedProxies(raw string) []string {
+	if strings.EqualFold(strings.TrimSpace(raw), "none") {
+		return nil
+	}
+
 	parts := strings.Split(raw, ",")
 	proxies := make([]string, 0, len(parts))
 	for _, part := range parts {
