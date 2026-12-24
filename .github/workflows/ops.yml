@@ -63,8 +63,6 @@ jobs:
             VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
             VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
             HEALTH_URL: https://url-shorter.indratama.xyz/up
-            KEY_PATH: ${{ runner.temp }}/ops_deploy_key
-            KNOWN_HOSTS_PATH: ${{ runner.temp }}/ops_known_hosts
             OPS_ACTION: ${{ inputs.action }}
             OPS_SERVICE: ${{ inputs.service }}
             OPS_LINES: ${{ inputs.lines }}
@@ -103,10 +101,10 @@ jobs:
 
             - name: Configure SSH client
               run: |
-                  install -m 600 /dev/null "$KEY_PATH"
-                  printf '%s\n' "$VPS_SSH_KEY" > "$KEY_PATH"
-                  install -m 644 /dev/null "$KNOWN_HOSTS_PATH"
-                  printf '%s\n' "$VPS_KNOWN_HOSTS" > "$KNOWN_HOSTS_PATH"
+                  install -m 600 /dev/null "$RUNNER_TEMP/ops_deploy_key"
+                  printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/ops_deploy_key"
+                  install -m 644 /dev/null "$RUNNER_TEMP/ops_known_hosts"
+                  printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/ops_known_hosts"
 
             - name: Execute allowlisted shortify-ctl command
               run: |
@@ -129,11 +127,11 @@ jobs:
                   esac
 
                   echo "Running: $REMOTE_CMD"
-                  ssh -i "$KEY_PATH" \
+                  ssh -i "$RUNNER_TEMP/ops_deploy_key" \
                     -p "$VPS_PORT" \
                     -o BatchMode=yes \
                     -o StrictHostKeyChecking=yes \
-                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    -o UserKnownHostsFile="$RUNNER_TEMP/ops_known_hosts" \
                     "${VPS_USER}@${VPS_HOST}" \
                     "$REMOTE_CMD"
 
@@ -146,4 +144,4 @@ jobs:
 
             - name: Clean up temporary SSH credentials
               if: always()
-              run: rm -f "$KEY_PATH" "$KNOWN_HOSTS_PATH"
+              run: rm -f "$RUNNER_TEMP/ops_deploy_key" "$RUNNER_TEMP/ops_known_hosts"

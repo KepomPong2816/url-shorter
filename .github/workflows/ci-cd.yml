@@ -121,8 +121,6 @@ jobs:
             VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
             VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
             HEALTH_URL: https://url-shorter.indratama.xyz/up
-            KEY_PATH: ${{ runner.temp }}/deploy_key
-            KNOWN_HOSTS_PATH: ${{ runner.temp }}/known_hosts
         steps:
             - name: Download release artifact
               uses: actions/download-artifact@v4
@@ -146,28 +144,28 @@ jobs:
 
             - name: Configure SSH client
               run: |
-                  install -m 600 /dev/null "$KEY_PATH"
-                  printf '%s\n' "$VPS_SSH_KEY" > "$KEY_PATH"
-                  install -m 644 /dev/null "$KNOWN_HOSTS_PATH"
-                  printf '%s\n' "$VPS_KNOWN_HOSTS" > "$KNOWN_HOSTS_PATH"
+                  install -m 600 /dev/null "$RUNNER_TEMP/deploy_key"
+                  printf '%s\n' "$VPS_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
+                  install -m 644 /dev/null "$RUNNER_TEMP/known_hosts"
+                  printf '%s\n' "$VPS_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
 
             - name: Upload release tarball to VPS
               run: |
-                  scp -i "$KEY_PATH" \
+                  scp -i "$RUNNER_TEMP/deploy_key" \
                     -P "$VPS_PORT" \
                     -o BatchMode=yes \
                     -o StrictHostKeyChecking=yes \
-                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
                     url-shorter-release.tar.gz \
                     "${VPS_USER}@${VPS_HOST}:/home/agent-shortify/url-shorter-release.tar.gz"
 
             - name: Execute atomic deploy on VPS
               run: |
-                  ssh -i "$KEY_PATH" \
+                  ssh -i "$RUNNER_TEMP/deploy_key" \
                     -p "$VPS_PORT" \
                     -o BatchMode=yes \
                     -o StrictHostKeyChecking=yes \
-                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
                     "${VPS_USER}@${VPS_HOST}" \
                     "sudo /usr/local/bin/shortify-ctl deploy"
 
@@ -180,19 +178,19 @@ jobs:
                   fi
 
                   echo "::error::External health check failed after deploy. Dumping logs and rolling back."
-                  ssh -i "$KEY_PATH" \
+                  ssh -i "$RUNNER_TEMP/deploy_key" \
                     -p "$VPS_PORT" \
                     -o BatchMode=yes \
                     -o StrictHostKeyChecking=yes \
-                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
                     "${VPS_USER}@${VPS_HOST}" \
                     "sudo /usr/local/bin/shortify-ctl logs all 50" || true
 
-                  ssh -i "$KEY_PATH" \
+                  ssh -i "$RUNNER_TEMP/deploy_key" \
                     -p "$VPS_PORT" \
                     -o BatchMode=yes \
                     -o StrictHostKeyChecking=yes \
-                    -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                    -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
                     "${VPS_USER}@${VPS_HOST}" \
                     "sudo /usr/local/bin/shortify-ctl rollback"
 
@@ -202,16 +200,16 @@ jobs:
             - name: Collect diagnostics on failure
               if: failure()
               run: |
-                  if [ -f "$KEY_PATH" ] && [ -f "$KNOWN_HOSTS_PATH" ]; then
-                    ssh -i "$KEY_PATH" \
+                  if [ -f "$RUNNER_TEMP/deploy_key" ] && [ -f "$RUNNER_TEMP/known_hosts" ]; then
+                    ssh -i "$RUNNER_TEMP/deploy_key" \
                       -p "$VPS_PORT" \
                       -o BatchMode=yes \
                       -o StrictHostKeyChecking=yes \
-                      -o UserKnownHostsFile="$KNOWN_HOSTS_PATH" \
+                      -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
                       "${VPS_USER}@${VPS_HOST}" \
                       "sudo /usr/local/bin/shortify-ctl status && sudo /usr/local/bin/shortify-ctl logs all 50" || true
                   fi
 
             - name: Clean up temporary SSH credentials
               if: always()
-              run: rm -f "$KEY_PATH" "$KNOWN_HOSTS_PATH"
+              run: rm -f "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"
