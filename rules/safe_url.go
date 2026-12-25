@@ -4,10 +4,14 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	"net"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/config"
 	"go.laravel.com/validation"
@@ -238,4 +242,90 @@ func safeConfig(ctx context.Context) (cfg *config.Config) {
 		}
 	}()
 	return config.From(ctx)
+}
+
+// SafeHTTPTransport returns an http.Transport that pins DNS resolution to validated non-private IPs
+// to prevent SSRF and DNS-rebinding attacks when BlockPrivateIPs is enabled.
+func SafeHTTPTransport(ctx context.Context) *http.Transport {
+	svc := safeServices(ctx)
+	blockPrivate := svc == nil || svc.BlockPrivateIPs
+	baseDialer := &net.Dialer{
+		Timeout:   5 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+
+	return &http.Transport{
+		Proxy:                 nil,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          10,
+		IdleConnTimeout:       30 * time.Second,
+		TLSHandshakeTimeout:   5 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		DialContext: func(dialCtx context.Context, network, addr string) (net.Conn, error) {
+			if !blockPrivate {
+				return baseDialer.DialContext(dialCtx, network, addr)
+			}
+
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, errors.New("The URL format is invalid.")
+			}
+
+			cleanHost := strings.ToLower(strings.TrimSuffix(host, "."))
+			if isBlockedLocalHostname(cleanHost) {
+				return nil, errors.New("Private, local, or reserved hostnames are not allowed.")
+			}
+
+			if ip, ok := parseIPLiteral(cleanHost); ok {
+				if isDisallowedAddr(ip) {
+					return nil, errors.New("Private, local, or reserved IP addresses are not allowed.")
+				}
+				return baseDialer.DialContext(dialCtx, network, net.JoinHostPort(ip.String(), port))
+			}
+
+			ips, err := net.DefaultResolver.LookupIPAddr(dialCtx, cleanHost)
+			if err != nil || len(ips) == 0 {
+				return nil, errors.New("Unable to resolve destination hostname.")
+			}
+
+			validated := make([]netip.Addr, 0, len(ips))
+			for _, ipAddr := range ips {
+				a, ok := netip.AddrFromSlice(ipAddr.IP)
+				if !ok {
+					return nil, errors.New("Private, local, or reserved IP addresses are not allowed.")
+				}
+				a = a.Unmap()
+				if isDisallowedAddr(a) {
+					return nil, errors.New("Private, local, or reserved IP addresses are not allowed.")
+				}
+				validated = append(validated, a)
+			}
+
+			var lastErr error
+			for _, a := range validated {
+				conn, dialErr := baseDialer.DialContext(dialCtx, network, net.JoinHostPort(a.String(), port))
+				if dialErr == nil {
+					return conn, nil
+				}
+				lastErr = dialErr
+			}
+			return nil, lastErr
+		},
+	}
+}
+
+// SafeRedirectPolicy validates every HTTP redirect hop against CheckURLSafety and caps redirect count.
+func SafeRedirectPolicy(ctx context.Context, maxRedirects int) func(req *http.Request, via []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if maxRedirects <= 0 {
+			return errors.New("Redirects are not allowed for this request.")
+		}
+		if len(via) > maxRedirects {
+			return fmt.Errorf("stopped after %d redirects", maxRedirects)
+		}
+		if req == nil || req.URL == nil {
+			return errors.New("The URL format is invalid.")
+		}
+		return CheckURLSafety(ctx, req.URL.String())
+	}
 }

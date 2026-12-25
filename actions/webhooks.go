@@ -96,6 +96,8 @@ func DeliverWebhook(ctx context.Context, webhookID int64, eventType string, data
 
 	started := time.Now()
 	res, reqErr := httpclient.Timeout(5*time.Second).
+		Transport(rules.SafeHTTPTransport(ctx)).
+		CheckRedirect(rules.SafeRedirectPolicy(ctx, 0)).
 		Retry(2, 100*time.Millisecond).
 		Header("User-Agent", "Shortify-Webhooks/1.0").
 		Header("X-Shortify-Event", eventType).

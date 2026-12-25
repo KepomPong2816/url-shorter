@@ -1,7 +1,6 @@
 package routes
 
 import (
-	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/middleware"
@@ -62,5 +61,5 @@ func API(route *routing.Router, cfg *config.Config) {
 }
 
 func version(*web.Request) *web.Response {
-	return web.JSON(map[string]string{"laravel": laravel.Version})
+	return web.JSON(map[string]string{"api": "v1", "status": "ok"})
 }
