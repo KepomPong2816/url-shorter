@@ -1,5 +1,5 @@
-import { Form } from '@inertiajs/react';
-import { Lock } from 'lucide-react';
+import { Form, Head } from '@inertiajs/react';
+import { Loader2, Lock } from 'lucide-react';
 import GuestLayout from '../../layouts/GuestLayout';
 
 interface Props {
@@ -10,8 +10,10 @@ interface Props {
 export default function Unlock({ slug, title }: Props) {
     return (
         <GuestLayout>
+            <Head title={`Unlock /${slug}`} />
+
             <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-16">
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+                <div className="animate-slide-up rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
                     <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400">
                         <Lock className="size-6" />
                     </div>
@@ -38,7 +40,7 @@ export default function Unlock({ slug, title }: Props) {
                                         type="password"
                                         required
                                         autoFocus
-                                        className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                        className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                     />
                                     {errors.password && (
                                         <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -50,9 +52,10 @@ export default function Unlock({ slug, title }: Props) {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
                                 >
-                                    {processing ? 'Verifying...' : 'Unlock Link'}
+                                    {processing && <Loader2 className="size-4 animate-spin" />}
+                                    <span>{processing ? 'Verifying...' : 'Unlock Link'}</span>
                                 </button>
                             </>
                         )}

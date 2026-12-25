@@ -13,8 +13,8 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
         <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
             <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-900/85">
                 <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-                    <Link href="/" className="flex items-center gap-2.5 text-slate-900 dark:text-white">
-                        <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+                    <Link href="/" className="group flex items-center gap-2.5 text-slate-900 dark:text-white">
+                        <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs transition group-hover:scale-105 group-hover:bg-indigo-700">
                             <Link2 className="size-5" />
                         </span>
                         <span className="text-lg font-bold tracking-tight">{props.name || 'Shortify'}</span>
@@ -26,7 +26,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
                             user.email_verified_at ? (
                                 <Link
                                     href="/dashboard"
-                                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-white transition hover:bg-indigo-700"
+                                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98]"
                                 >
                                     <LayoutDashboard className="size-4" />
                                     <span>Dashboard</span>
@@ -34,7 +34,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
                             ) : (
                                 <Link
                                     href="/email/verify"
-                                    className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-white transition hover:bg-amber-700"
+                                    className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-white shadow-xs transition hover:bg-amber-700 active:scale-[0.98]"
                                 >
                                     <MailCheck className="size-4" />
                                     <span>Verify Email</span>
@@ -44,13 +44,13 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
                             <>
                                 <Link
                                     href="/login"
-                                    className="rounded-xl px-3.5 py-2 text-slate-700 transition hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                                    className="rounded-xl px-3.5 py-2 text-slate-700 transition hover:bg-slate-100 active:scale-[0.98] dark:text-slate-200 dark:hover:bg-slate-800"
                                 >
                                     Sign In
                                 </Link>
                                 <Link
                                     href="/register"
-                                    className="rounded-xl bg-slate-900 px-4 py-2 text-white transition hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                                    className="rounded-xl bg-slate-900 px-4 py-2 text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.98] dark:bg-indigo-600 dark:hover:bg-indigo-500"
                                 >
                                     Sign Up Free
                                 </Link>

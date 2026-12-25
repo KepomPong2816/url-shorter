@@ -1,5 +1,5 @@
-import { Form, Link, usePage } from '@inertiajs/react';
-import { AlertCircle, CheckCircle2, LogOut, MailCheck, Send } from 'lucide-react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { AlertCircle, CheckCircle2, Loader2, LogOut, MailCheck, Send } from 'lucide-react';
 import GuestLayout from '../../layouts/GuestLayout';
 import type { SharedProps } from '../../types';
 
@@ -14,8 +14,10 @@ export default function VerifyEmail({ email }: VerifyEmailProps) {
 
     return (
         <GuestLayout>
+            <Head title="Verify Email" />
+
             <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-16">
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+                <div className="animate-slide-up rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
                     <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
                         <MailCheck className="size-6" />
                     </div>
@@ -47,9 +49,13 @@ export default function VerifyEmail({ email }: VerifyEmailProps) {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
                                 >
-                                    <Send className="size-4" />
+                                    {processing ? (
+                                        <Loader2 className="size-4 animate-spin" />
+                                    ) : (
+                                        <Send className="size-4" />
+                                    )}
                                     <span>
                                         {processing ? 'Sending verification email...' : 'Resend Verification Email'}
                                     </span>
@@ -61,7 +67,7 @@ export default function VerifyEmail({ email }: VerifyEmailProps) {
                             href="/logout"
                             method="post"
                             as="button"
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         >
                             <LogOut className="size-4" />
                             <span>Sign Out</span>

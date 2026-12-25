@@ -1,11 +1,14 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
+import { Loader2 } from 'lucide-react';
 import GuestLayout from '../../layouts/GuestLayout';
 
 export default function Login() {
     return (
         <GuestLayout>
+            <Head title="Sign In" />
+
             <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-16">
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+                <div className="animate-slide-up rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
                     <h1 className="text-xl font-bold text-slate-900 dark:text-white">Sign In to Your Account</h1>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                         Manage your short links, expiration dates, password protection, and QR codes.
@@ -28,7 +31,7 @@ export default function Login() {
                                         required
                                         autoComplete="email"
                                         placeholder="you@example.com"
-                                        className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                        className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                     />
                                     {errors.email && (
                                         <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.email}</p>
@@ -48,7 +51,7 @@ export default function Login() {
                                         type="password"
                                         required
                                         autoComplete="current-password"
-                                        className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                        className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                                     />
                                     {errors.password && (
                                         <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
@@ -70,9 +73,10 @@ export default function Login() {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
                                 >
-                                    {processing ? 'Signing in...' : 'Sign In'}
+                                    {processing && <Loader2 className="size-4 animate-spin" />}
+                                    <span>{processing ? 'Signing in...' : 'Sign In'}</span>
                                 </button>
                             </>
                         )}

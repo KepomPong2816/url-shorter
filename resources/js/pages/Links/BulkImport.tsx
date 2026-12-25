@@ -1,5 +1,6 @@
-import { Link, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle2, Download, FileSpreadsheet, Upload, XCircle } from 'lucide-react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { ArrowLeft, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload, XCircle } from 'lucide-react';
+import { useRef } from 'react';
 import CopyButton from '../../components/CopyButton';
 import AppLayout from '../../layouts/AppLayout';
 import type { BulkImportSummary, CampaignItem, SharedProps, TagItem } from '../../types';
@@ -12,6 +13,7 @@ interface Props {
 export default function BulkImport({ campaigns, tags }: Props) {
     const page = usePage<SharedProps>();
     const summary = page.flash?.bulkSummary as BulkImportSummary | undefined;
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const { data, setData, post, processing, errors, reset } = useForm<{
         file: File | null;
@@ -30,18 +32,25 @@ export default function BulkImport({ campaigns, tags }: Props) {
         post('/links/bulk', {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => reset('file', 'csv_text'),
+            onSuccess: () => {
+                reset('file', 'csv_text');
+                if (fileInputRef.current) {
+                    fileInputRef.current.value = '';
+                }
+            },
         });
     }
 
     return (
         <AppLayout>
+            <Head title="Bulk Import" />
+
             <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="space-y-1">
                         <Link
                             href="/links"
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
                         >
                             <ArrowLeft className="size-3.5" />
                             <span>Back to My Links</span>
@@ -56,7 +65,7 @@ export default function BulkImport({ campaigns, tags }: Props) {
 
                     <a
                         href="/links/bulk/template"
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
                         <Download className="size-4" />
                         <span>Download CSV Template</span>
@@ -65,8 +74,14 @@ export default function BulkImport({ campaigns, tags }: Props) {
 
                 <form
                     onSubmit={submit}
-                    className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+                    className="relative space-y-5 overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900"
                 >
+                    {processing && (
+                        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-indigo-100/70 dark:bg-indigo-950">
+                            <div className="animate-progress-indeterminate h-full rounded-full" />
+                        </div>
+                    )}
+
                     <div className="grid gap-5 lg:grid-cols-2">
                         <div>
                             <label
@@ -75,9 +90,10 @@ export default function BulkImport({ campaigns, tags }: Props) {
                             >
                                 Upload CSV File (max 2 MB)
                             </label>
-                            <div className="mt-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center dark:border-slate-700 dark:bg-slate-950/60">
+                            <div className="mt-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center transition hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-950/60 dark:hover:border-indigo-600">
                                 <FileSpreadsheet className="size-8 text-indigo-500" />
                                 <input
+                                    ref={fileInputRef}
                                     id="csv-file"
                                     type="file"
                                     accept=".csv,text/csv"
@@ -108,7 +124,7 @@ export default function BulkImport({ campaigns, tags }: Props) {
                                 value={data.csv_text}
                                 onChange={(e) => setData('csv_text', e.target.value)}
                                 placeholder={`original_url,slug,title,campaign,tags\nhttps://example.com/a,promo-a,Promo A,Q4,social|ig\nhttps://example.com/b,,Landing B,,`}
-                                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs text-slate-900 transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
                             {errors.csv_text && (
                                 <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.csv_text}</p>
@@ -128,7 +144,7 @@ export default function BulkImport({ campaigns, tags }: Props) {
                                 id="default-campaign"
                                 value={data.campaign_id}
                                 onChange={(e) => setData('campaign_id', e.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             >
                                 <option value="">None (use CSV campaign column if present)</option>
                                 {campaigns.map((c) => (
@@ -155,7 +171,7 @@ export default function BulkImport({ campaigns, tags }: Props) {
                                 value={data.tags}
                                 onChange={(e) => setData('tags', e.target.value)}
                                 placeholder="e.g. newsletter, q4-2026"
-                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
                             {tags.length > 0 && (
                                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
@@ -173,16 +189,16 @@ export default function BulkImport({ campaigns, tags }: Props) {
                         <button
                             type="submit"
                             disabled={processing}
-                            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+                            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-60"
                         >
-                            <Upload className="size-4" />
+                            {processing ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
                             <span>{processing ? 'Importing...' : 'Start Bulk Shorten'}</span>
                         </button>
                     </div>
                 </form>
 
                 {summary && (
-                    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="animate-slide-up space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                         <div className="flex flex-wrap items-center justify-between gap-4">
                             <h2 className="text-base font-semibold text-slate-900 dark:text-white">Import Summary</h2>
                             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
